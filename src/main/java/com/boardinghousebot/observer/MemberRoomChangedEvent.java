@@ -3,6 +3,9 @@ package com.boardinghousebot.observer;
 import com.boardinghousebot.domain.room.Room;
 import com.boardinghousebot.domain.user.User;
 
+/**
+ * Mô tả việc vào, rời hoặc chuyển phòng, kèm phòng cũ và phòng mới khi có.
+ */
 public class MemberRoomChangedEvent {
 
     public enum ChangeType {

@@ -14,6 +14,9 @@ import java.math.BigDecimal;
 import java.time.*;
 import java.time.format.*;
 import java.util.*;
+/**
+ * Luồng ghi số và chốt kỳ dùng chung cho hai lối vào Điện nước và Hóa đơn.
+ */
 @Component
 public class UtilityCycleFlow {
     private final UtilityCycleService service;
@@ -32,6 +35,8 @@ public class UtilityCycleFlow {
                 : "Kỳ sử dụng: " + c.periodLabel();
     }
     private InlineKeyboardRow row(String label,String callback) { return new InlineKeyboardRow(TelegramKeyboardUtil.createButton(label,callback)); }
+    // Xử lý các callback kỳ điện nước và bước nhập số thuộc luồng hiện tại; trả false nếu không thuộc luồng này.
+    // Đối chiếu kỳ, bước và phiên bản khi xác nhận; thao tác lưu và kiểm tra nghiệp vụ được giao cho service.
     public boolean meter(Long chat,User user,String action,UserConversationState state,BotMessageSender sender) {
         boolean member=user.getRole()==Role.MEMBER;
         if (!(action.startsWith("METER_CYCLE_") || action.startsWith("MEMBER_CYCLE_") || action.equals("METER_ADD")
@@ -159,10 +164,16 @@ public class UtilityCycleFlow {
         catch(BusinessException e) { sender.sendNotice(chat,"❌ "+e.getMessage()); }
         return true;
     }
+    // Đối chiếu ID kỳ trên nút với kỳ và bước hội thoại đang chờ xử lý.
+    // Ngăn nút ở màn hình cũ xác nhận nhầm cho một kỳ hoặc bước nhập khác.
     private void requireState(UserConversationState state,Long id,Step step) {
         if(state.getStep()!=step || !id.equals(state.getData().get("cycleId"))) throw new BusinessException("Thao tác đã hết hiệu lực. Vui lòng mở lại kỳ.");
     }
+    // Liệt kê phòng có hợp đồng ACTIVE để mở kỳ, tiếp tục bản nháp hoặc xem hóa đơn đã có.
+    // Cùng bộ chọn được dùng cho lối vào ghi số và lối vào tạo hóa đơn.
     private void rooms(Long chat,User user,BotMessageSender sender) { rooms(chat,user,sender,false); }
+    // Liệt kê phòng có hợp đồng ACTIVE để mở kỳ, tiếp tục bản nháp hoặc xem hóa đơn đã có.
+    // Cùng bộ chọn được dùng cho lối vào ghi số và lối vào tạo hóa đơn.
     private void rooms(Long chat,User user,BotMessageSender sender,boolean invoiceEntry) {
         states.clearState(user.getTelegramId());
         var all=service.list(user.getTelegramId()); var rows=new ArrayList<InlineKeyboardRow>();
@@ -192,6 +203,8 @@ public class UtilityCycleFlow {
         return c.getElectricity()==null && c.getWater()==null?"Chưa ghi số cuối kỳ":"Đang nhập dở";
     }
     private boolean serviceHasInvoice(UtilityCycle c) { return service.invoiceId(c.getId()).isPresent(); }
+    // Lấy dữ liệu chỉ đọc của kỳ hiện tại dành cho MEMBER.
+    // Hiển thị số đầu đã xác nhận và chỉ hiện số cuối khi chốt, không mở bản nháp lúc xem.
     private void currentMemberCycle(Long chat,User user,BotMessageSender sender) {
         states.clearState(user.getTelegramId());
         var current=service.currentForMember(user.getTelegramId());
@@ -241,6 +254,8 @@ public class UtilityCycleFlow {
         rows.add(row("⬅️ Menu chính","MAIN_MENU"));
         sender.sendMessageWithKeyboard(chat,text.toString(),new InlineKeyboardMarkup(rows));
     }
+    // Dựng nội dung kỳ theo số ban đầu, bản nháp hoặc kỳ đã chốt rồi chọn các nút phù hợp.
+    // Trạng thái hội thoại giữ ID và phiên bản cần thiết cho lần nhập hoặc xác nhận tiếp theo.
     private void detail(Long chat,User user,UtilityCycle c,UserConversationState state,BotMessageSender sender) {
         boolean owner=user.getRole()==Role.LANDLORD;
         String text="⚡💧 "+(c.isBaseline()?"CHỈ SỐ BAN ĐẦU":"ĐIỆN NƯỚC THEO KỲ")+" PHÒNG "+c.getContract().getRoom().getRoomNumber()
@@ -319,6 +334,8 @@ public class UtilityCycleFlow {
         } else states.clearState(user.getTelegramId());
         sender.sendMessageWithKeyboard(chat,text,new InlineKeyboardMarkup(rows));
     }
+    // Nhận các callback lập hóa đơn theo kỳ và trả false nếu handler cần xử lý ở luồng khác.
+    // Đọc danh sách kỳ sắp đến hạn hoặc mở bộ chọn phòng của cùng luồng ghi số và chốt kỳ.
     public boolean invoice(Long chat,User user,String action,UserConversationState state,BotMessageSender sender) {
         if(!(action.equals("INVOICE_ADD") || action.equals("INVOICE_LIST_DUE") || action.startsWith("INVOICE_CYCLE_") || state.getStep()==Step.CREATE_INVOICE_CYCLE_CONFIRM)) return false;
         if(user.getRole()!=Role.LANDLORD) sender.sendNotice(chat,"❌ Bạn không có quyền lập hóa đơn.");

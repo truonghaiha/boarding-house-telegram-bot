@@ -6,6 +6,9 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+/**
+ * Bản ghi điện hoặc nước theo tháng của luồng cũ, giữ chỉ số và đơn giá đã lưu.
+ */
 @Entity
 @Table(name = "meter_readings",
         uniqueConstraints = {

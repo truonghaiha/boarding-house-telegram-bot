@@ -9,6 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Ghi và tra cứu nhật ký các thao tác của tài khoản trong hệ thống.
+ */
 @Service
 public class AuditLogService {
 
@@ -20,6 +23,8 @@ public class AuditLogService {
         this.auditLogRepository = auditLogRepository;
     }
 
+    // Lưu Telegram ID, mã hành động và mô tả vào nhật ký rồi trả bản ghi đã tạo.
+    // Khi được gọi trong giao dịch nghiệp vụ, nhật ký tham gia cùng giao dịch đó.
     @Transactional
     public AuditLog logAction(Long telegramId, String action, String description) {
         AuditLog auditLog = new AuditLog(telegramId, action, description);
@@ -28,13 +33,15 @@ public class AuditLogService {
         return savedLog;
     }
 
+    // Lấy nhật ký mới nhất trước, sắp tiếp theo ID giảm dần nếu trùng thời điểm.
+    // Thứ tự ổn định giúp màn hình ADMIN phản ánh đúng bản ghi mới tạo.
     @Transactional(readOnly = true)
     public List<AuditLog> getAllLogs() {
-        return auditLogRepository.findAllByOrderByCreatedAtDesc();
+        return auditLogRepository.findAllByOrderByCreatedAtDescIdDesc();
     }
 
     @Transactional(readOnly = true)
     public List<AuditLog> getLogsByTelegramId(Long telegramId) {
-        return auditLogRepository.findByTelegramIdOrderByCreatedAtDesc(telegramId);
+        return auditLogRepository.findByTelegramIdOrderByCreatedAtDescIdDesc(telegramId);
     }
 }

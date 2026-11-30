@@ -14,6 +14,9 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
+/**
+ * Tác vụ định kỳ tìm hợp đồng sắp hết hạn và gửi nhắc nhở cho người đứng tên.
+ */
 @Component
 public class ContractReminderScheduler {
 

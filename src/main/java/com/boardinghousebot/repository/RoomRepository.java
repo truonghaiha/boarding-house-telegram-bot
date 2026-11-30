@@ -8,6 +8,9 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Truy vấn thông tin phòng theo mã hoặc trạng thái và kiểm tra mã phòng đã tồn tại.
+ */
 @Repository
 public interface RoomRepository extends JpaRepository<Room, Long> {
 

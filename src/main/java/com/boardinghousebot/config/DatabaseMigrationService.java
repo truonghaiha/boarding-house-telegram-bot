@@ -10,6 +10,9 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
 
+/**
+ * Nâng cấp các ràng buộc SQLite cần thiết khi khởi động, có kiểm tra cấu trúc hiện tại trước khi sửa.
+ */
 @Component
 public class DatabaseMigrationService {
 
@@ -20,6 +23,8 @@ public class DatabaseMigrationService {
         this.dataSource = dataSource;
     }
 
+    // Chạy các bước kiểm tra nâng cấp ràng buộc thông báo, chỉ mục kỳ hóa đơn và phương thức thanh toán.
+    // Mỗi bước đối chiếu cấu trúc hiện tại để có thể gọi lại khi ứng dụng khởi động lần sau.
     @PostConstruct
     public void migrateOnStartup() {
         migrateSchemaIfNeeded();
@@ -148,6 +153,8 @@ public class DatabaseMigrationService {
                 && createTableSql.contains("UTILITY_RATE_CHANGED")
                 && createTableSql.contains("UTILITY_CYCLE_FINALIZED");
     }
+    // Chỉ dựng lại bảng khi ràng buộc cũ chưa chấp nhận UNSPECIFIED.
+    // Sao chép các cột hiện có, dựng lại index/trigger, kiểm tra khóa ngoại và rollback khi lỗi.
     public void migratePaymentMethods() {
         try(var conn=dataSource.getConnection(); var stmt=conn.createStatement()) {
             String ddl;
@@ -185,6 +192,8 @@ public class DatabaseMigrationService {
         } catch(Exception e) { throw new IllegalStateException("Không thể cập nhật phương thức thanh toán; dữ liệu được giữ nguyên.",e); }
     }
 
+    // Bổ sung các cột kỳ nếu thiếu rồi tách ràng buộc hóa đơn tháng cũ khỏi hóa đơn theo kỳ.
+    // Dùng chỉ mục riêng cho dữ liệu legacy và utility_cycle_id để giữ lịch sử mà vẫn chống hóa đơn trùng kỳ.
     public void migrateInvoiceCycleIndexes() {
         try (Connection conn=dataSource.getConnection(); Statement stmt=conn.createStatement()) {
             var columns=new java.util.ArrayList<String>();
@@ -233,6 +242,7 @@ public class DatabaseMigrationService {
                     stmt.execute("ALTER TABLE invoices_cycle_migration RENAME TO invoices");
                     for (String index:indexes) stmt.execute(index);
                 }
+                // Dữ liệu tháng cũ chống trùng theo phòng/tháng; dữ liệu mới chống trùng theo ID kỳ điện nước.
                 stmt.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_invoice_legacy_period_unique ON invoices(room_id,billing_month,billing_year) WHERE utility_cycle_id IS NULL");
                 stmt.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_invoice_cycle_unique ON invoices(utility_cycle_id) WHERE utility_cycle_id IS NOT NULL");
                 try (var rs=stmt.executeQuery("PRAGMA foreign_key_check")) {

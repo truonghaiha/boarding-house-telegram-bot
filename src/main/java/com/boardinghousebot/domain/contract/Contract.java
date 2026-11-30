@@ -7,6 +7,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+/**
+ * Hợp đồng gắn người đứng tên với phòng, thời hạn và mức tiền thuê, tiền cọc đã thỏa thuận.
+ */
 @Entity
 @Table(name = "contracts")
 public class Contract {

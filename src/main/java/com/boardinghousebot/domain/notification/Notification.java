@@ -5,6 +5,9 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
+/**
+ * Thông báo trong hộp thư của một người nhận, có trạng thái đọc và tham chiếu đến bản ghi liên quan.
+ */
 @Entity
 @Table(name = "notifications", indexes = {
         @Index(name = "idx_notif_recipient", columnList = "recipient_id"),

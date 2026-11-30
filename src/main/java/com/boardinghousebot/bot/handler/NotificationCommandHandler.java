@@ -20,6 +20,9 @@ import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKe
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
+/**
+ * Hiển thị hộp thư cá nhân và xử lý đánh dấu đã đọc theo tài khoản hiện tại.
+ */
 @Component
 public class NotificationCommandHandler implements CommandHandler {
 
@@ -37,6 +40,8 @@ public class NotificationCommandHandler implements CommandHandler {
         return "/notification";
     }
 
+    // Điều phối nhóm hộp thư, xem chi tiết và nút đánh dấu đã đọc của tài khoản hiện tại.
+    // Service kiểm tra quyền người nhận khi truy cập bằng ID hoặc cập nhật trạng thái thông báo.
     @Override
     public void handle(Update update, User user, BotMessageSender messageSender) {
         String action = update.hasMessage() ? update.getMessage().getText() : update.getCallbackQuery().getData();
@@ -76,6 +81,8 @@ public class NotificationCommandHandler implements CommandHandler {
         }
     }
 
+    // Lấy đúng nhóm đã đọc hoặc chưa đọc của người dùng và tạo một nút cho mỗi thông báo.
+    // Nhóm chưa đọc chỉ có nút đánh dấu tất cả khi còn dữ liệu; danh sách rỗng vẫn có điều hướng.
     private void listNotifications(Long chatId, User user, boolean read, BotMessageSender sender) {
         List<Notification> notifications = read ? notificationService.getReadNotificationsForUser(user.getTelegramId())
                 : notificationService.getUnreadNotificationsForUser(user.getTelegramId());
@@ -101,6 +108,8 @@ public class NotificationCommandHandler implements CommandHandler {
         return icon + " " + title;
     }
 
+    // Đọc thông báo qua kiểm tra người nhận rồi hiển thị nội dung cùng thời điểm tạo.
+    // Mở chi tiết không tự đánh dấu; chỉ thêm nút Đã đọc khi bản ghi vẫn chưa được đọc.
     private void showDetail(Long chatId, User user, Long id, BotMessageSender sender) {
         Notification notification = notificationService.getNotificationForUser(id, user.getTelegramId());
         var rows = new java.util.ArrayList<InlineKeyboardRow>();

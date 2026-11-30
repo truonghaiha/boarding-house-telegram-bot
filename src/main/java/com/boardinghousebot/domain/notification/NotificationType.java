@@ -1,5 +1,8 @@
 package com.boardinghousebot.domain.notification;
 
+/**
+ * Các loại thông báo nghiệp vụ cùng nhãn và biểu tượng dùng khi hiển thị hộp thư.
+ */
 public enum NotificationType {
     MAINTENANCE_CREATED("Yêu cầu bảo trì mới", "🔧"),
     MAINTENANCE_STATUS_CHANGED("Cập nhật bảo trì", "🔄"),

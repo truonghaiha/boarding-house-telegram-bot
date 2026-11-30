@@ -14,6 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Đăng ký tài khoản, cập nhật thông tin và điều phối thay đổi vai trò theo cấu hình hoặc thao tác ADMIN.
+ */
 @Service
 public class UserService {
 
@@ -41,6 +44,8 @@ public class UserService {
         this.eventPublisher = eventPublisher;
     }
 
+    // Tìm tài khoản theo Telegram ID, cập nhật tên và đồng bộ ADMIN theo cấu hình hiện tại.
+    // Người mới mặc định là MEMBER; đăng ký mới và thay đổi vai trò cấu hình được ghi nhật ký.
     @Transactional
     public User getOrCreateUser(Long telegramId, String username, String fullName) {
         if (telegramId == null || telegramId <= 0) {
@@ -93,6 +98,8 @@ public class UserService {
         return userRepository.findByTelegramId(telegramId);
     }
 
+    // Chỉ LANDLORD được sửa liên hệ của MEMBER đang được xếp phòng.
+    // Số điện thoại được chuẩn hóa trước khi lưu và thao tác được ghi vào nhật ký.
     @Transactional
     public User updateTenantPhoneNumber(Long landlordTelegramId, Long targetTelegramId, String phoneNumber) {
         User landlord = userRepository.findByTelegramId(landlordTelegramId)
@@ -124,6 +131,8 @@ public class UserService {
         return userRepository.findByRoleWithRoom(role);
     }
 
+    // Ghép kết quả tìm theo username và họ tên, loại bỏ tài khoản trùng.
+    // Chuỗi trống ở hàm nội bộ này trả toàn bộ tài khoản; lối gọi ADMIN có kiểm tra riêng.
     @Transactional(readOnly = true)
     public List<User> searchUsers(String query) {
         if (query == null || query.isBlank()) {
@@ -137,6 +146,8 @@ public class UserService {
                 .toList();
     }
 
+    // Kiểm tra ADMIN trước khi tìm; chuỗi toàn chữ số được hiểu là Telegram ID.
+    // Từ khóa khác tìm theo tên hoặc username, cho phép bỏ dấu @ ở đầu username.
     @Transactional(readOnly = true)
     public List<User> searchUsersAsAdmin(User actor, String query) {
         authorizationService.requireAdmin(actor);
@@ -149,6 +160,8 @@ public class UserService {
         return searchUsers(normalized.startsWith("@") ? normalized.substring(1) : normalized);
     }
 
+    // Kiểm tra ADMIN hiện tại và chặn thay đổi tài khoản ADMIN hoặc người còn liên kết thuê phòng.
+    // Sau khi cấp LANDLORD, xóa luồng nhập cũ, ghi nhật ký và phát sự kiện thông báo đổi vai trò.
     @Transactional
     public User promoteToLandlord(Long adminTelegramId, Long targetTelegramId) {
         User adminUser = userRepository.findByTelegramId(adminTelegramId)
@@ -174,6 +187,7 @@ public class UserService {
         Role oldRole = targetUser.getRole();
         targetUser.setRole(Role.LANDLORD);
         User updatedUser = userRepository.save(targetUser);
+        // Hủy hội thoại của tài khoản vừa đổi vai trò để các bước đang chờ không tiếp tục theo quyền cũ.
         stateService.clearState(targetTelegramId);
         auditLogService.logAction(adminTelegramId, AuditAction.ADMIN_PROMOTE_LANDLORD, "Cấp quyền LANDLORD cho user " + targetTelegramId);
 
@@ -182,6 +196,8 @@ public class UserService {
         return updatedUser;
     }
 
+    // Kiểm tra ADMIN và điều kiện tài khoản trước khi đưa LANDLORD về MEMBER.
+    // Hủy trạng thái hội thoại cũ để các bước đang chờ không tiếp tục với quyền trước đó.
     @Transactional
     public User revokeLandlord(Long adminTelegramId, Long targetTelegramId) {
         User adminUser = userRepository.findByTelegramId(adminTelegramId)
@@ -207,6 +223,7 @@ public class UserService {
         Role oldRole = targetUser.getRole();
         targetUser.setRole(Role.MEMBER);
         User updatedUser = userRepository.save(targetUser);
+        // Hủy hội thoại của tài khoản vừa đổi vai trò để các bước đang chờ không tiếp tục theo quyền cũ.
         stateService.clearState(targetTelegramId);
         auditLogService.logAction(adminTelegramId, AuditAction.ADMIN_REVOKE_LANDLORD, "Thu hồi quyền LANDLORD của user " + targetTelegramId);
 
@@ -215,6 +232,8 @@ public class UserService {
         return updatedUser;
     }
 
+    // Xác thực tài khoản ADMIN mới trước khi hạ các ADMIN cũ và cấp quyền theo cấu hình.
+    // Toàn bộ thao tác nằm trong một giao dịch, tránh chuyển quyền dở dang khi điều kiện thuê chưa hợp lệ.
     @Transactional
     public void synchronizeConfiguredAdmin() {
         Long configuredId = telegramConfig.getRequiredAdminTelegramId();
@@ -230,6 +249,8 @@ public class UserService {
                 .ifPresent(user -> changeConfiguredRole(user, Role.ADMIN));
     }
 
+    // Chặn cấp ADMIN cho tài khoản còn phòng hoặc hợp đồng ACTIVE đứng tên.
+    // Điều kiện này được kiểm tra cả khi đồng bộ khởi động và khi tài khoản tương tác lại.
     private void requireAdminEligibility(User user) {
         if (user.getRoom() != null || contractRepository.existsByMemberTelegramIdAndStatus(
                 user.getTelegramId(), com.boardinghousebot.domain.contract.ContractStatus.ACTIVE)) {
@@ -237,6 +258,8 @@ public class UserService {
         }
     }
 
+    // Lưu vai trò mới do cấu hình quyết định, hủy hội thoại và ghi nhật ký tương ứng.
+    // Dùng chung cho cả thu hồi ADMIN cũ và cấp ADMIN mới.
     private void changeConfiguredRole(User user, Role newRole) {
         Role oldRole = user.getRole();
         user.setRole(newRole);

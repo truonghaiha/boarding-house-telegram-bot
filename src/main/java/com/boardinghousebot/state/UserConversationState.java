@@ -7,6 +7,9 @@ import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Lưu bước nhập hiện tại và dữ liệu tạm của luồng hội thoại nhiều bước, chưa phải bản ghi nghiệp vụ.
+ */
 @Getter
 @Setter
 public class UserConversationState {

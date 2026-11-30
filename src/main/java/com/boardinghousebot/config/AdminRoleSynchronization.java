@@ -13,6 +13,8 @@ public class AdminRoleSynchronization {
         this.userService = userService;
     }
 
+    // Gọi đồng bộ ADMIN trong giai đoạn khởi tạo bean.
+    // BoardingHouseTelegramBot phụ thuộc bean này nên phải đồng bộ xong trước khi nhận update.
     @PostConstruct
     public void initialize() {
         userService.synchronizeConfiguredAdmin();

@@ -31,6 +31,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Hiển thị hóa đơn và điều phối xác nhận thu đủ số tiền còn nợ qua PaymentService.
+ */
 @Component
 public class InvoiceCommandHandler implements CommandHandler {
 
@@ -58,6 +61,8 @@ public class InvoiceCommandHandler implements CommandHandler {
         return "/invoice";
     }
 
+    // Kiểm tra quyền rồi xử lý luồng kỳ thuê, callback thanh toán và các lối xem hóa đơn.
+    // Luồng ghi số, chốt tiền được dùng chung với phần Điện nước để không tạo hai quy trình nghiệp vụ.
     @Override
     public void handle(Update update, User user, BotMessageSender messageSender) {
         String action = update.hasMessage() ? update.getMessage().getText() : update.getCallbackQuery().getData();
@@ -141,12 +146,16 @@ public class InvoiceCommandHandler implements CommandHandler {
         messageSender.sendMessageWithKeyboard(chatId, "💰 QUẢN LÝ HÓA ĐƠN & THANH TOÁN\n\nVui lòng chọn thao tác bên dưới:", TelegramKeyboardUtil.getLandlordInvoiceManagementMenu());
     }
 
+    // Chuyển yêu cầu tạo hóa đơn sang luồng chọn phòng và chốt kỳ dùng chung.
+    // Nếu kỳ đã có hóa đơn thì luồng cung cấp lối xem thay vì lập thêm bản ghi trùng.
     private void openInvoiceCreation(Long chatId, User user, UserConversationState state, BotMessageSender sender) {
         stateService.clearState(user.getTelegramId());
         if(cycleFlow!=null) cycleFlow.invoice(chatId,user,"INVOICE_ADD",state,sender);
         else showInvoiceMenu(chatId,user,sender);
     }
 
+    // Đọc hóa đơn còn nợ và mở ngay bước xác nhận đã nhận đủ số tiền còn lại.
+    // Không yêu cầu người dùng nhập số tiền từng phần, phương thức hoặc ghi chú trong giao diện hiện tại.
     private void startRecordPaymentFlow(Long chatId, User user, Long invoiceId, UserConversationState state, BotMessageSender messageSender) {
         if (user.getRole() != Role.LANDLORD) {
             messageSender.sendNotice(chatId, "❌ Bạn không có quyền thực hiện chức năng này.");
@@ -216,6 +225,8 @@ public class InvoiceCommandHandler implements CommandHandler {
         }
     }
 
+    // Gọi PaymentService ghi nhận toàn bộ dư nợ với phương thức không chỉ định.
+    // Sau xử lý, gửi biên nhận riêng và menu hóa đơn để người dùng tiếp tục thao tác.
     private void executeRecordPayment(Long chatId, User user, UserConversationState state, BotMessageSender messageSender) {
         try {
             if(state.getStep()!=UserConversationState.Step.RECORD_PAYMENT_CONFIRM)
@@ -242,6 +253,8 @@ public class InvoiceCommandHandler implements CommandHandler {
         }
     }
 
+    // LANDLORD chọn nhóm chưa thanh toán hoặc đã thanh toán.
+    // MEMBER được đưa thẳng đến nội dung các hóa đơn chưa thanh toán thuộc quyền xem của mình.
     private void showInvoiceGroups(Long chatId, User user, BotMessageSender sender) {
         stateService.clearState(user.getTelegramId());
         if(user.getRole()==Role.MEMBER) { showInvoiceGroup(chatId,user,false,sender); return; }
@@ -251,6 +264,8 @@ public class InvoiceCommandHandler implements CommandHandler {
                 new InlineKeyboardRow(TelegramKeyboardUtil.createButton("⬅️ Menu chính","MAIN_MENU")))));
     }
 
+    // Chọn dữ liệu theo vai trò rồi chia hóa đơn đã trả đủ và còn nợ.
+    // MEMBER nhận nội dung trực tiếp; LANDLORD có các nút chi tiết phục vụ quản lý.
     private void showInvoiceGroup(Long chatId, User user, boolean paid, BotMessageSender sender) {
         if(user.getRole()==Role.MEMBER) {
             String text=invoiceService.getMemberInvoices(user.getTelegramId()).stream()
@@ -311,6 +326,8 @@ public class InvoiceCommandHandler implements CommandHandler {
         return sb.toString().trim();
     }
 
+    // Lấy hóa đơn qua service có kiểm tra quyền trên bản ghi rồi định dạng nội dung.
+    // Nút ghi nhận thanh toán chỉ xuất hiện khi vai trò và tình trạng hóa đơn phù hợp.
     private void showInvoiceDetail(Long chatId, User user, Long invoiceId, BotMessageSender messageSender) {
         Invoice inv = invoiceService.getInvoiceForUser(user, invoiceId);
         boolean isPaid=inv.getRemainingAmount().signum()<=0;

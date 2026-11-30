@@ -1,5 +1,8 @@
 package com.boardinghousebot.domain.meter;
 
+/**
+ * Phân biệt điện và nước cùng tên hiển thị, đơn vị đo và biểu tượng tương ứng.
+ */
 public enum UtilityType {
     ELECTRICITY("Điện", "kWh", "⚡"),
     WATER("Nước", "m³", "💧");

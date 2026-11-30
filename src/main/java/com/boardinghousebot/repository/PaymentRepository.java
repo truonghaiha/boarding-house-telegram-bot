@@ -8,6 +8,9 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/**
+ * Truy vấn lịch sử thu tiền của một hóa đơn theo thời điểm thanh toán mới nhất trước.
+ */
 @Repository
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
 

@@ -3,6 +3,9 @@ package com.boardinghousebot.observer;
 import com.boardinghousebot.domain.maintenance.MaintenanceRequest;
 import com.boardinghousebot.domain.maintenance.MaintenanceStatus;
 
+/**
+ * Mang yêu cầu sự cố cùng trạng thái trước và sau khi cập nhật.
+ */
 public class MaintenanceStatusChangedEvent {
     private final MaintenanceRequest request;
     private final MaintenanceStatus previousStatus;

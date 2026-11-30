@@ -25,6 +25,9 @@ import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import com.boardinghousebot.observer.MeterReadingCreatedEvent;
 
+/**
+ * Quản lý chỉ số điện nước tháng cũ, lựa chọn chiến lược tính phí và kiểm tra quyền xem dữ liệu.
+ */
 @Service
 public class MeterReadingService {
 
@@ -39,6 +42,8 @@ public class MeterReadingService {
         return utilityRateService.forPeriod(type, month, year);
     }
 
+    // Lối lưu chỉ số tháng cũ kiểm tra quyền, kỳ và chỉ số trước khi tạo bản ghi.
+    // Đơn giá được xác định theo dữ liệu kỳ; bản ghi được lưu kèm giá để phục vụ tra cứu sau này.
     @Transactional
     public MeterReading createReading(Long landlordId, Long roomId, UtilityType type, Integer month, Integer year,
                                       BigDecimal previous, BigDecimal current) {
@@ -73,6 +78,8 @@ public class MeterReadingService {
         this.eventPublisher = eventPublisher;
     }
 
+    // Lối lưu chỉ số tháng cũ kiểm tra quyền, kỳ và chỉ số trước khi tạo bản ghi.
+    // Đơn giá được xác định theo dữ liệu kỳ; bản ghi được lưu kèm giá để phục vụ tra cứu sau này.
     @Transactional
     public MeterReading createReading(Long landlordTelegramId, Long roomId, UtilityType utilityType,
                                       Integer billingMonth, Integer billingYear,
@@ -108,12 +115,16 @@ public class MeterReadingService {
         return saved;
     }
 
+    // Kiểm tra LANDLORD và chặn sửa chỉ số khi kỳ đã có hóa đơn.
+    // Biến thể không truyền đơn giá lấy lại giá đã lưu; dữ liệu đã có lịch sử giá cũng giữ giá của bản ghi.
     @Transactional
     public MeterReading updateReading(Long landlordId, Long readingId, BigDecimal previous, BigDecimal current) {
         MeterReading reading = getReadingById(readingId);
         return updateReading(landlordId, readingId, previous, current, reading.getUnitPrice());
     }
 
+    // Kiểm tra LANDLORD và chặn sửa chỉ số khi kỳ đã có hóa đơn.
+    // Biến thể không truyền đơn giá lấy lại giá đã lưu; dữ liệu đã có lịch sử giá cũng giữ giá của bản ghi.
     @Transactional
     public MeterReading updateReading(Long landlordTelegramId, Long readingId,
                                       BigDecimal newPrevious, BigDecimal newCurrent, BigDecimal newUnitPrice) {
@@ -146,6 +157,8 @@ public class MeterReadingService {
         return updated;
     }
 
+    // Kiểm tra quyền và từ chối xóa chỉ số đã được dùng trong kỳ có hóa đơn.
+    // Lưu thông tin cần thiết cho nhật ký trước khi xóa bản ghi hợp lệ.
     @Transactional
     public void deleteReading(Long landlordTelegramId, Long readingId) {
         User landlord = userRepository.findByTelegramId(landlordTelegramId)
@@ -222,6 +235,8 @@ public class MeterReadingService {
                 .filter(reading -> roomStayService.canReadPeriod(member, reading.getRoom().getId(), reading.getBillingMonth(), reading.getBillingYear(), reading.getCreatedAt())).toList();
     }
 
+    // Đọc chỉ số theo ID rồi kiểm tra vai trò và khoảng cư trú của MEMBER.
+    // Biết ID hoặc có callback cũ không đủ để xem dữ liệu phòng khác.
     @Transactional(readOnly = true)
     public MeterReading getReadingForUser(User viewer, Long readingId) {
         MeterReading reading = getReadingById(readingId);
@@ -234,6 +249,8 @@ public class MeterReadingService {
         return reading;
     }
 
+    // Tra đối tượng UtilityPricingStrategy theo loại tiện ích rồi giao việc tính phí.
+    // Nếu chưa có chiến lược tương ứng thì dùng phép nhân đơn giản với dữ liệu không rỗng.
     public BigDecimal calculateCharge(UtilityType utilityType, BigDecimal consumption, BigDecimal unitPrice) {
         UtilityPricingStrategy strategy = strategyMap.get(utilityType);
         if (strategy == null) {
@@ -253,6 +270,8 @@ public class MeterReadingService {
         validateReadings(previous, current, unitPrice);
     }
 
+    // Kiểm tra số đầu, số cuối và đơn giá hợp lệ trước khi lưu.
+    // Số cuối không được nhỏ hơn số đầu để tránh lượng tiêu thụ âm.
     private void validateReadings(BigDecimal previous, BigDecimal current, BigDecimal unitPrice) {
         if (previous == null || previous.compareTo(BigDecimal.ZERO) < 0) {
             throw new BusinessException("Chỉ số cũ phải là số không âm (>= 0).");

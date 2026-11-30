@@ -10,10 +10,14 @@ import java.util.Set;
 public final class RoleActionPolicy {
     private RoleActionPolicy() {}
 
+    // Áp dụng quyền vào chức năng theo vai trò, callback và bước hội thoại hiện tại.
+    // Bước nhập chỉ được tiếp tục bởi vai trò sở hữu luồng; quyền với từng bản ghi do service kiểm tra thêm.
     public static boolean allows(User user, String command, String action, Step step) {
         return allows(user, command, action, step, false);
     }
 
+    // Áp dụng quyền vào chức năng theo vai trò, callback và bước hội thoại hiện tại.
+    // Bước nhập chỉ được tiếp tục bởi vai trò sở hữu luồng; quyền với từng bản ghi do service kiểm tra thêm.
     public static boolean allows(User user, String command, String action, Step step, boolean textInput) {
         if (user == null || user.getRole() == null || action == null) return false;
         Role role = user.getRole();

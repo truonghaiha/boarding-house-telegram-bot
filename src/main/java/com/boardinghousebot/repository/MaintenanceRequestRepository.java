@@ -10,6 +10,9 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Truy vấn sự cố theo người báo, phòng hoặc trạng thái, kèm dữ liệu phục vụ hiển thị.
+ */
 @Repository
 public interface MaintenanceRequestRepository extends JpaRepository<MaintenanceRequest, Long> {
 

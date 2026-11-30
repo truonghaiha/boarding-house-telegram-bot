@@ -3,6 +3,9 @@ package com.boardinghousebot.bot.command;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import com.boardinghousebot.util.TelegramKeyboardUtil;
 
+/**
+ * Trừu tượng hóa việc gửi tin để handler dùng chung cách hiển thị menu, lời nhắc và kết quả.
+ */
 public interface BotMessageSender {
     void sendMessage(Long chatId, String text);
     void sendMessageWithKeyboard(Long chatId, String text, InlineKeyboardMarkup keyboard);

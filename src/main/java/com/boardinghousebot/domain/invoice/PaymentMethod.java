@@ -1,5 +1,8 @@
 package com.boardinghousebot.domain.invoice;
 
+/**
+ * Các phương thức lưu trong khoản thanh toán; UNSPECIFIED biểu diễn trường hợp không chỉ định.
+ */
 public enum PaymentMethod {
     CASH("Tiền mặt", "💵"),
     BANK_TRANSFER("Chuyển khoản", "💳"),

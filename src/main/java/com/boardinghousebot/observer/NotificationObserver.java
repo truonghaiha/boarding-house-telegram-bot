@@ -30,6 +30,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Áp dụng mẫu Observer để tiếp nhận sự kiện nghiệp vụ và tạo nội dung thông báo tương ứng.
+ */
 @Component
 public class NotificationObserver {
 
@@ -513,6 +516,8 @@ public class NotificationObserver {
                 }
         }
 
+        // Lắng nghe sau commit giao dịch thanh toán và mở giao dịch mới để xử lý thông báo.
+        // Kiểm tra lại quyền xem hóa đơn hiện tại và chống trùng riêng cho từng người nhận trước khi lưu, gửi.
         @Transactional(propagation = Propagation.REQUIRES_NEW)
         @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
         public void handlePaymentRecorded(PaymentRecordedEvent event) {
@@ -572,6 +577,7 @@ public class NotificationObserver {
                                 payAmountStr, totalStr, paidStr, remainingStr, statusIcon, statusName, paymentTimeStr).trim();
 
                 for (Long telegramId : recipientIds) {
+                        // Khóa chống trùng bao gồm người nhận: một người đã nhận không chặn các người nhận còn lại.
                         if (notificationService.hasNotificationBeenSentToUser(telegramId, "PAYMENT", payment.getId(), NotificationType.PAYMENT_RECORDED)) {
                                 log.info("Notification for Payment ID={} has already been sent to user Telegram ID={}. Skipping duplicate.", payment.getId(), telegramId);
                                 continue;

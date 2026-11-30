@@ -10,6 +10,9 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * Chụp thông tin thanh toán và danh sách người nhận để dùng khi gửi thông báo sau commit.
+ */
 public class PaymentRecordedEvent extends ApplicationEvent {
 
     private final Payment payment;

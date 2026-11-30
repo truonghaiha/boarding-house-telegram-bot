@@ -18,6 +18,8 @@ public class BoardingHouseContactConfig {
         this.telegram = telegram.trim();
     }
 
+    // Ghép các trường liên hệ công khai đã được cấu hình; trường trống không hiển thị.
+    // Nếu chưa có thông tin nào thì nhắc người thuê liên hệ trực tiếp với chủ trọ.
     public String displayContact() {
         if (!isConfigured()) {
             return "Vui lòng liên hệ trực tiếp với chủ trọ để được hỗ trợ.";

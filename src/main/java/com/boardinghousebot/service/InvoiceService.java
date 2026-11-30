@@ -25,6 +25,9 @@ import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import com.boardinghousebot.observer.InvoiceCreatedEvent;
 
+/**
+ * Xử lý hóa đơn tháng cũ, cập nhật trạng thái thanh toán và kiểm tra phạm vi hóa đơn được xem.
+ */
 @Service
 public class InvoiceService {
 
@@ -59,6 +62,8 @@ public class InvoiceService {
         this.eventPublisher = eventPublisher;
     }
 
+    // Lối lập hóa đơn theo tháng dùng dữ liệu chỉ số và hợp đồng của luồng cũ.
+    // Kiểm tra quyền và điều kiện kỳ trước khi lưu, tránh tạo trùng hóa đơn đã có.
     @Transactional
     public Invoice createInvoice(Long landlordTelegramId, Long roomId, Integer billingMonth, Integer billingYear) {
         User landlord = userRepository.findByTelegramId(landlordTelegramId)
@@ -132,6 +137,8 @@ public class InvoiceService {
         return invoice;
     }
 
+    // Tải hóa đơn kèm quan hệ cần thiết rồi kiểm tra quyền trên chính bản ghi.
+    // LANDLORD xem nghiệp vụ chung; MEMBER phải được phép theo người đứng tên hoặc lịch sử cư trú.
     @Transactional
     public Invoice getInvoiceForUser(User viewer, Long invoiceId) {
         Invoice invoice = invoiceRepository.findByIdWithDetails(invoiceId)
@@ -161,6 +168,8 @@ public class InvoiceService {
         return invoices;
     }
 
+    // Tải ứng viên theo phòng và kỳ, tính lại trạng thái hiện tại trước khi áp dụng lọc trạng thái.
+    // Nhờ vậy hóa đơn vừa quá hạn không bị bỏ sót chỉ vì trạng thái lưu trước đó đã cũ.
     @Transactional
     public List<Invoice> getFilteredInvoices(Long roomId, InvoiceStatus status, Integer month, Integer year) {
         List<Invoice> candidates = invoiceRepository.filterInvoicesWithDetails(roomId, null, month, year);
@@ -202,6 +211,8 @@ public class InvoiceService {
         return result;
     }
 
+    // Lấy các hóa đơn thuộc phạm vi được xem của MEMBER, bao gồm lịch sử sau khi rời phòng.
+    // Quyền xem được xác định ở RoomStayService thay vì chỉ dựa vào phòng hiện tại.
     @Transactional
     public List<Invoice> getMemberInvoices(Long memberTelegramId) {
         User member = userRepository.findByTelegramIdWithRoom(memberTelegramId)

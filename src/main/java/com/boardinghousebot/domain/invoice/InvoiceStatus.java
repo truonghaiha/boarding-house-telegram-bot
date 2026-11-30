@@ -1,5 +1,8 @@
 package com.boardinghousebot.domain.invoice;
 
+/**
+ * Các trạng thái thanh toán, bao gồm thanh toán một phần để tiếp tục đọc được dữ liệu đã có.
+ */
 public enum InvoiceStatus {
     UNPAID("Chưa thanh toán", "🔴"),
     PARTIALLY_PAID("Thanh toán một phần", "🟡"),

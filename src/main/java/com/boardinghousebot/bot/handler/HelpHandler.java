@@ -7,6 +7,9 @@ import com.boardinghousebot.util.TelegramKeyboardUtil;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.meta.api.objects.Update;
 
+/**
+ * Hiển thị hướng dẫn sử dụng phù hợp với vai trò hiện tại của tài khoản.
+ */
 @Component
 public class HelpHandler implements CommandHandler {
 

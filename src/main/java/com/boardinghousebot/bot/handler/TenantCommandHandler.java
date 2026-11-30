@@ -31,6 +31,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Điều phối nhập liệu xếp phòng, chuyển phòng, xóa người thuê và cập nhật số điện thoại.
+ */
 @Component
 public class TenantCommandHandler implements CommandHandler {
 
@@ -55,6 +58,8 @@ public class TenantCommandHandler implements CommandHandler {
         return "/tenant";
     }
 
+    // Kiểm tra quyền LANDLORD rồi phân luồng nhập liệu, callback và các lệnh quản lý người thuê.
+    // Các thao tác ghi đi qua service để đối chiếu lại phòng, sức chứa và hợp đồng.
     @Override
     public void handle(Update update, User user, BotMessageSender messageSender) {
         String action = update.hasMessage() ? update.getMessage().getText() : update.getCallbackQuery().getData();
@@ -240,6 +245,8 @@ public class TenantCommandHandler implements CommandHandler {
         messageSender.sendMessageWithKeyboard(chatId, "👥 QUẢN LÝ NGƯỜI THUÊ\n\nVui lòng chọn thao tác bên dưới:", TelegramKeyboardUtil.getLandlordTenantManagementMenu());
     }
 
+    // Mở luồng xác định Telegram ID người cần chuyển, giữ phòng nguồn nếu bắt đầu từ chi tiết phòng.
+    // Thông tin phòng nguồn dùng để kiểm tra đúng người trước khi chọn phòng mới.
     private void startMoveTenantWizard(Long chatId, Long landlordTelegramId, UserConversationState state, BotMessageSender messageSender) {
         state = new UserConversationState(Step.MOVE_TENANT_MEMBER_TELEGRAM_ID);
         stateService.setState(landlordTelegramId, state);
@@ -247,6 +254,8 @@ public class TenantCommandHandler implements CommandHandler {
         messageSender.sendPrompt(chatId, "🔄 CHUYỂN PHÒNG\n\nNhập Telegram ID của người thuê:");
     }
 
+    // Đọc Telegram ID và đối chiếu người thuê với phòng nguồn khi có ngữ cảnh phòng.
+    // Chỉ tiếp tục chọn đích nếu người cần chuyển còn thỏa các điều kiện hiện tại.
     private void processMoveTenantMemberIdInput(Long chatId, String input, Long landlordTelegramId, UserConversationState state, BotMessageSender messageSender) {
         try {
             Long targetTelegramId = Long.parseLong(input.trim());
@@ -336,6 +345,8 @@ public class TenantCommandHandler implements CommandHandler {
         }
     }
 
+    // Kiểm tra phòng đích được chọn và chuẩn bị nội dung xác nhận chuyển phòng.
+    // Chưa lưu thay đổi phòng ở bước chọn để người dùng có thể hủy sau khi xem lại.
     private void handleTargetRoomSelectedForMove(Long chatId, Long landlordTelegramId, Long targetRoomId, UserConversationState state, BotMessageSender messageSender) {
         if (state.getStep() != Step.MOVE_TENANT_TARGET_ROOM_SELECT) {
             messageSender.sendNotice(chatId, "❌ Lựa chọn phòng đã hết hiệu lực. Vui lòng bắt đầu lại."); return;
@@ -382,6 +393,8 @@ public class TenantCommandHandler implements CommandHandler {
         }
     }
 
+    // Đọc người thuê và phòng đích từ trạng thái đã xác nhận rồi gọi nghiệp vụ chuyển.
+    // RoomService xử lý lịch sử cư trú và hợp đồng liên quan trong cùng giao dịch.
     private void executeMoveTenant(Long chatId, Long landlordTelegramId, UserConversationState state, BotMessageSender messageSender) {
         if (state.getStep() != Step.MOVE_TENANT_CONFIRM) {
             messageSender.sendNotice(chatId, "❌ Thao tác đã hết hiệu lực. Vui lòng bắt đầu lại."); return;
@@ -451,6 +464,8 @@ public class TenantCommandHandler implements CommandHandler {
         }
     }
 
+    // Giữ Telegram ID và phòng đã chọn rồi yêu cầu nhập số điện thoại bắt buộc.
+    // Việc xếp phòng chỉ hoàn tất sau khi dữ liệu liên hệ hợp lệ được cung cấp.
     private void startAssignPhone(Long chatId, Long landlordId, Long tenantId, Long roomId, BotMessageSender sender) {
         User tenant = userService.findByTelegramIdWithRoom(tenantId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy người thuê. Người thuê cần gửi /start cho bot trước."));
@@ -467,6 +482,8 @@ public class TenantCommandHandler implements CommandHandler {
                 + ":\n\nVí dụ: 0912345678 hoặc +84912345678.");
     }
 
+    // Điều phối nhập số liên hệ trong luồng thêm người thuê hoặc sửa thông tin.
+    // Chuẩn hóa số điện thoại trước khi chuyển bước hoặc thực hiện thao tác lưu tương ứng.
     private void processTenantContactInput(Long chatId, String text, Long landlordId, UserConversationState state, BotMessageSender sender) {
         try {
             if (state.getStep() == Step.EDIT_TENANT_TELEGRAM_ID) {
@@ -551,6 +568,8 @@ public class TenantCommandHandler implements CommandHandler {
         }
     }
 
+    // Tải thông tin người và phòng để người dùng xem lại trước khi xác nhận đưa ra khỏi phòng.
+    // Giữ phòng nguồn trong trạng thái để kiểm tra lại tại thời điểm thực hiện thao tác.
     private void promptRemoveTenant(Long chatId, Long landlordTelegramId, Long targetTelegramId, BotMessageSender messageSender) {
         try {
             User tenant = userService.findByTelegramIdWithRoom(targetTelegramId)
@@ -598,6 +617,8 @@ public class TenantCommandHandler implements CommandHandler {
         messageSender.sendMessageWithKeyboard(chatId, sb.toString().trim(), TelegramKeyboardUtil.getLandlordTenantManagementMenu());
     }
 
+    // Hiển thị danh sách người thuê đang thuộc phòng cùng thông tin liên hệ cần thiết.
+    // Đây là thao tác xem, không làm thay đổi việc xếp phòng hay lịch sử cư trú.
     private void listRoomTenants(Long chatId, User user, Long roomId, BotMessageSender messageSender) {
         Room room = roomService.getRoomById(roomId);
         List<User> tenants = roomService.getRoomTenants(roomId);

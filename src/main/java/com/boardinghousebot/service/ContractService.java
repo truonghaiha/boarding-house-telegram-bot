@@ -23,6 +23,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import com.boardinghousebot.observer.ContractCreatedEvent;
 import com.boardinghousebot.observer.ContractEndedEvent;
 
+/**
+ * Quản lý vòng đời hợp đồng, quyền xem theo người đứng tên và việc kết thúc cư trú khi trả phòng.
+ */
 @Service
 public class ContractService {
 
@@ -58,11 +61,15 @@ public class ContractService {
         this.notificationService = notificationService;
     }
 
+    // Kiểm tra LANDLORD, người đứng tên thuộc MEMBER, đã có phòng và chưa trùng hợp đồng ACTIVE.
+    // Lưu điều khoản đã thỏa thuận, bắt đầu hộp thư mới cho người ở phòng và phát sự kiện tạo hợp đồng.
     @Transactional
     public Contract createContract(Long landlordTelegramId, Long memberTelegramId, LocalDate startDate, LocalDate endDate, BigDecimal monthlyRent, BigDecimal deposit) {
         return createContract(landlordTelegramId, memberTelegramId, startDate, endDate, monthlyRent, deposit, null);
     }
 
+    // Kiểm tra LANDLORD, người đứng tên thuộc MEMBER, đã có phòng và chưa trùng hợp đồng ACTIVE.
+    // Lưu điều khoản đã thỏa thuận, bắt đầu hộp thư mới cho người ở phòng và phát sự kiện tạo hợp đồng.
     @Transactional
     public Contract createContract(Long landlordTelegramId, Long memberTelegramId, LocalDate startDate, LocalDate endDate, BigDecimal monthlyRent, BigDecimal deposit, Long expectedRoomId) {
         User landlord = userRepository.findByTelegramId(landlordTelegramId)
@@ -108,6 +115,8 @@ public class ContractService {
         return savedContract;
     }
 
+    // Chỉ sửa hợp đồng chưa kết thúc sau khi kiểm tra ngày, tiền thuê và tiền cọc.
+    // Lịch điện nước chỉ điều chỉnh ở bản nháp phù hợp; các kỳ đã chốt được giữ nguyên.
     @Transactional
     public Contract updateContract(Long landlordTelegramId, Long contractId, LocalDate newStartDate, LocalDate newEndDate, BigDecimal newMonthlyRent, BigDecimal newDeposit) {
         User landlord = userRepository.findByTelegramId(landlordTelegramId)
@@ -125,6 +134,7 @@ public class ContractService {
 
         if(utilityCycles!=null) {
             for(var cycle:utilityCycles.findByContractIdOrderByIdDesc(contractId)) {
+                // Bỏ qua kỳ đã chốt để thay đổi hợp đồng không viết lại lịch sử chỉ số và tiền điện nước.
                 if(cycle.isFinalized()) continue;
                 if(cycle.isBaseline()) {
                     cycle.setPeriodStart(newStartDate); cycle.setPeriodEnd(newStartDate); cycle.setPlannedEnd(newStartDate);
@@ -153,6 +163,8 @@ public class ContractService {
         return updatedContract;
     }
 
+    // Chuyển hợp đồng sang ENDED, ghi nhật ký và phát sự kiện trước khi đóng cư trú.
+    // Đưa toàn bộ MEMBER hiện ở phòng ra khỏi phòng trong cùng giao dịch và dọn hộp thư đợt thuê.
     @Transactional
     public Contract endContract(Long landlordTelegramId, Long contractId) {
         User landlord = userRepository.findByTelegramId(landlordTelegramId)
@@ -213,6 +225,8 @@ public class ContractService {
                 .orElseThrow(() -> new BusinessException("Không tìm thấy hợp đồng."));
     }
 
+    // LANDLORD được xem hợp đồng; MEMBER phải đúng người đứng tên hợp đồng cần đọc.
+    // Việc ở cùng phòng không tự cấp quyền xem đầy đủ điều khoản hợp đồng của người khác.
     @Transactional(readOnly = true)
     public Contract getContractForUser(User viewer, Long contractId) {
         Contract contract = getContractById(contractId);
@@ -251,6 +265,8 @@ public class ContractService {
         return contractRepository.findExpiringContracts(today, targetDate);
     }
 
+    // Tập trung kiểm tra thứ tự ngày và giới hạn tiền của hợp đồng.
+    // Cả tạo mới và cập nhật dùng chung quy tắc để tránh khác biệt giữa các lối gọi.
     private void validateContractInputs(LocalDate startDate, LocalDate endDate, BigDecimal monthlyRent, BigDecimal deposit) {
         if (startDate == null) {
             throw new BusinessException("Ngày bắt đầu không được để trống.");

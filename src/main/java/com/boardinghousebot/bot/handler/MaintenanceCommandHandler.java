@@ -23,6 +23,9 @@ import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKe
 
 import java.time.format.DateTimeFormatter;
 
+/**
+ * Điều phối báo sự cố của người thuê và thao tác hoàn thành sự cố của chủ trọ.
+ */
 @Component
 public class MaintenanceCommandHandler implements CommandHandler {
 
@@ -42,6 +45,8 @@ public class MaintenanceCommandHandler implements CommandHandler {
         return "/maintenance";
     }
 
+    // Kiểm tra vai trò hiện tại trước khi xử lý báo sự cố, xem chi tiết hoặc đổi trạng thái.
+    // MEMBER báo sự cố của mình; LANDLORD quản lý các yêu cầu của nhà trọ.
     @Override
     public void handle(Update update, User user, BotMessageSender messageSender) {
         String action = update.hasMessage() ? update.getMessage().getText() : update.getCallbackQuery().getData();
@@ -124,6 +129,8 @@ public class MaintenanceCommandHandler implements CommandHandler {
         }
     }
 
+    // Đưa MEMBER vào bước nhập toàn bộ mô tả sự cố trong một lần.
+    // Người dùng chỉ có lối hủy trong khi nhập; gửi thành công hoặc hủy sẽ quay về menu phù hợp.
     private void startCreateMaintenanceFlow(Long chatId, User user, UserConversationState state, BotMessageSender messageSender) {
         if (user.getRole() != Role.MEMBER) {
             messageSender.sendNotice(chatId, "❌ Chỉ người thuê phòng mới có thể báo cáo sự cố.");
@@ -136,6 +143,8 @@ public class MaintenanceCommandHandler implements CommandHandler {
         messageSender.sendPrompt(chatId, "🔧 BÁO CÁO SỰ CỐ\n\nNhập chi tiết mô tả sự cố:");
     }
 
+    // Chuyển thao tác trạng thái sang MaintenanceService để áp dụng quy tắc State.
+    // Giao diện hiện tại dùng nút hoàn thành, dữ liệu IN_PROGRESS cũ vẫn được xử lý tương thích.
     private void updateStatus(Long chatId, User user, Long requestId, MaintenanceStatus newStatus, BotMessageSender messageSender) {
         if (user.getRole() != Role.LANDLORD) {
             messageSender.sendNotice(chatId, "❌ Bạn không có quyền thực hiện chức năng này.");
@@ -195,6 +204,8 @@ public class MaintenanceCommandHandler implements CommandHandler {
         }
     }
 
+    // Lọc sự cố theo nhóm cần xử lý hoặc đã xử lý và tạo nút xem chi tiết.
+    // Với MEMBER, dữ liệu được giới hạn theo người đã gửi yêu cầu.
     private void listMaintenanceRequests(Long chatId, User user, MaintenanceStatus filterStatus, BotMessageSender messageSender) {
         boolean completed = filterStatus == MaintenanceStatus.RESOLVED;
         var requests = maintenanceService.getAllMaintenanceRequests().stream()
@@ -220,6 +231,8 @@ public class MaintenanceCommandHandler implements CommandHandler {
                 : "\n\nChọn sự cố để xem chi tiết."), new InlineKeyboardMarkup(rows));
     }
 
+    // Đọc sự cố có kiểm tra quyền rồi hiển thị mô tả, trạng thái và mốc thời gian.
+    // Các nút thay đổi trạng thái phụ thuộc vai trò và trạng thái hiện tại của bản ghi.
     private void showMaintenanceDetail(Long chatId, User user, Long requestId, BotMessageSender messageSender) {
         MaintenanceRequest r = maintenanceService.getMaintenanceForUser(user, requestId);
 

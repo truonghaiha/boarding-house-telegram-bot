@@ -3,6 +3,9 @@ package com.boardinghousebot.observer;
 import com.boardinghousebot.domain.user.Role;
 import com.boardinghousebot.domain.user.User;
 
+/**
+ * Mang tài khoản cùng vai trò cũ và mới đến bộ xử lý thông báo đổi quyền.
+ */
 public class RoleChangedEvent {
 
     private final User user;

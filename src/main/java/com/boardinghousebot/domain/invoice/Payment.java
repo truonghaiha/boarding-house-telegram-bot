@@ -5,6 +5,9 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+/**
+ * Một lần ghi nhận tiền đã thu cho hóa đơn, kèm thời điểm và phương thức thanh toán.
+ */
 @Entity
 @Table(name = "payments")
 public class Payment {

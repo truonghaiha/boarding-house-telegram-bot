@@ -31,6 +31,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Điều phối giao diện điện nước, đơn giá chung và truy cập các bản ghi tháng cũ.
+ */
 @Component
 public class MeterCommandHandler implements CommandHandler {
 
@@ -63,6 +66,8 @@ public class MeterCommandHandler implements CommandHandler {
         return "/meter";
     }
 
+    // Kiểm tra quyền, ưu tiên chuyển các thao tác kỳ thuê sang UtilityCycleFlow.
+    // Các lối chỉ số theo tháng và callback cũ tiếp tục được phân luồng riêng để tra cứu dữ liệu đã có.
     @Override
     public void handle(Update update, User user, BotMessageSender messageSender) {
         String action = update.hasMessage() ? update.getMessage().getText() : update.getCallbackQuery().getData();
@@ -289,6 +294,8 @@ public class MeterCommandHandler implements CommandHandler {
         messageSender.sendPrompt(chatId, "📅 Nhập tháng ghi chỉ số (1–12, ví dụ: " + currentMonth + "):");
     }
 
+    // Đọc giá trị theo bước nhập của luồng chỉ số tháng cũ và chuyển sang bản xem trước.
+    // Dữ liệu nhập sai được thông báo để người dùng sửa ở chính bước đó.
     private void handleConversationStep(Long chatId, User user, String input, UserConversationState state, BotMessageSender messageSender) {
         log.debug("METER STATE ROUTING: telegramId={}, step={}, input={}", user.getTelegramId(), state.getStep(), input);
 
@@ -412,6 +419,8 @@ public class MeterCommandHandler implements CommandHandler {
         }
     }
 
+    // Tổng hợp chỉ số, lượng tiêu thụ và đơn giá để kiểm tra trước khi lưu bản ghi tháng.
+    // Bản xem trước cung cấp bước xác nhận riêng, không tự ghi chỉ số chỉ vì mở màn hình.
     private void showMeterCreatePreview(Long chatId, UserConversationState state, BotMessageSender messageSender) {
         Long roomId = (Long) state.getData().get("roomId");
         Room room = roomService.getRoomById(roomId);
@@ -489,6 +498,8 @@ public class MeterCommandHandler implements CommandHandler {
         messageSender.sendMessageWithKeyboard(chatId, previewText, TelegramKeyboardUtil.getConfirmKeyboard("CONFIRM_UPDATE_METER", "CANCEL_UPDATE_METER"));
     }
 
+    // Đọc dữ liệu chỉ số đã xác nhận rồi chuyển cho service kiểm tra và lưu.
+    // Đơn giá và điều kiện kỳ vẫn được đối chiếu tại thời điểm thực hiện nghiệp vụ.
     private void executeCreateMeter(Long chatId, User user, UserConversationState state, BotMessageSender messageSender) {
         try {
             if (state.getStep() != UserConversationState.Step.CREATE_METER_CONFIRM)
@@ -699,6 +710,8 @@ public class MeterCommandHandler implements CommandHandler {
         messageSender.sendMessageWithKeyboard(chatId, "⚡ CHỌN LOẠI DỊCH VỤ ĐỂ LỌC:", new InlineKeyboardMarkup(rows));
     }
 
+    // Lấy các bản ghi thuộc quyền MEMBER theo lịch sử cư trú rồi áp dụng bộ lọc loại tiện ích.
+    // Dữ liệu phòng hiện tại không được dùng làm căn cứ duy nhất để mở toàn bộ lịch sử phòng.
     private void showMemberMeterReadings(Long chatId, User user, BotMessageSender messageSender, UtilityType typeFilter) {
         List<MeterReading> readings = meterReadingService.getMemberRoomReadings(user.getTelegramId());
 
@@ -733,6 +746,8 @@ public class MeterCommandHandler implements CommandHandler {
         messageSender.sendMessageWithKeyboard(chatId, sb.toString().trim(), TelegramKeyboardUtil.getMemberMeterMenu());
     }
 
+    // Đọc bản ghi chỉ số qua service kiểm tra quyền theo người xem.
+    // Phân biệt quyền xem của MEMBER với các thao tác sửa hoặc xóa của LANDLORD.
     private void showMeterDetail(Long chatId, User user, Long readingId, BotMessageSender messageSender) {
         MeterReading r = meterReadingService.getReadingForUser(user, readingId);
         UtilityType t = r.getUtilityType();
@@ -798,6 +813,8 @@ public class MeterCommandHandler implements CommandHandler {
         }
     }
 
+    // Điều phối nhập giá mới, xem lại giá cũ/mới và xác nhận cập nhật đơn giá chung.
+    // Chỉ gọi nghiệp vụ lưu sau xác nhận; kiểm tra trạng thái để nút cũ không áp dụng nhầm thao tác.
     private void handleUtilityRate(Long chatId, User user, String action, UserConversationState state, BotMessageSender sender) {
         if (user.getRole() != Role.LANDLORD) {
             sender.sendNotice(chatId, "❌ Bạn không có quyền thực hiện chức năng này.");

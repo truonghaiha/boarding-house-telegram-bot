@@ -8,6 +8,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * Cung cấp endpoint kiểm tra ứng dụng đang phục vụ HTTP.
+ */
 @RestController
 @RequestMapping("/api")
 public class HealthController {

@@ -9,6 +9,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+/**
+ * Hóa đơn lưu các khoản tiền đã tính, số đã thu và thông tin kỳ để phục vụ thanh toán và tra cứu.
+ */
 @Entity
 @Table(name = "invoices", indexes=@Index(name="idx_invoice_cycle_unique", columnList="utility_cycle_id", unique=true))
 public class Invoice {
@@ -133,6 +136,8 @@ public class Invoice {
         return remaining.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : remaining;
     }
 
+    // Ưu tiên PAID khi đã thu đủ; nếu còn nợ thì chỉ OVERDUE từ ngày sau hạn thanh toán theo giờ Việt Nam.
+    // Chưa quá hạn thì phân biệt đã trả một phần và chưa trả để giữ đúng trạng thái dữ liệu cũ.
     public InvoiceStatus calculateCurrentStatus() {
         BigDecimal paid = paidAmount != null ? paidAmount : BigDecimal.ZERO;
         if (totalAmount != null && paid.compareTo(totalAmount) >= 0) {

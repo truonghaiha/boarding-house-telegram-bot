@@ -18,6 +18,9 @@ import org.telegram.telegrambots.meta.api.objects.Update;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
+/**
+ * Xử lý menu chung, thông tin tài khoản và các thao tác quản trị tài khoản của ADMIN.
+ */
 @Component
 public class MenuHandler implements CommandHandler {
 
@@ -44,6 +47,8 @@ public class MenuHandler implements CommandHandler {
         return "/menu";
     }
 
+    // Điều phối menu chung, tài khoản, tìm kiếm và các thao tác quản trị.
+    // Nhánh ADMIN kiểm tra quyền cấu hình hiện tại kể cả khi người dùng bấm callback từ menu cũ.
     @Override
     public void handle(Update update, User user, BotMessageSender messageSender) {
         String action = update.hasMessage() ? update.getMessage().getText() : update.getCallbackQuery().getData();
@@ -248,6 +253,8 @@ public class MenuHandler implements CommandHandler {
         messageSender.sendMessageWithKeyboard(chatId, sb.toString().trim(), TelegramKeyboardUtil.getAdminUserManagementMenu());
     }
 
+    // Yêu cầu nhập Telegram ID rồi chuẩn bị luồng xem lại và xác nhận đổi vai trò.
+    // Chưa thay đổi quyền khi chỉ mở lời nhắc, và nút Hủy kết thúc luồng đang nhập.
     private void showRoleChangePrompt(Long chatId, User user, boolean promote, BotMessageSender messageSender) {
         var state = new UserConversationState(UserConversationState.Step.ADMIN_ROLE_CHANGE_INPUT);
         state.getData().put("promote", promote);
@@ -257,6 +264,8 @@ public class MenuHandler implements CommandHandler {
                 + (promote ? "cấp" : "thu hồi") + " quyền LANDLORD:\nVí dụ: 123456789", TelegramKeyboardUtil.getAdminRoleChangePromptKeyboard());
     }
 
+    // Đọc Telegram ID từ lệnh cấp LANDLORD và chuyển cho UserService.
+    // Service kiểm tra ADMIN, điều kiện thuê và hủy hội thoại cũ của tài khoản được đổi quyền.
     private void handlePromoteCommand(Long chatId, String text, User adminUser, BotMessageSender messageSender) {
         try {
             String[] parts = text.split("\\s+");
@@ -275,6 +284,8 @@ public class MenuHandler implements CommandHandler {
         }
     }
 
+    // Đọc Telegram ID cần thu hồi LANDLORD và gọi cùng nghiệp vụ đổi vai trò.
+    // Việc trở về MEMBER không tự xếp tài khoản vào một phòng.
     private void handleRevokeCommand(Long chatId, String text, User adminUser, BotMessageSender messageSender) {
         try {
             String[] parts = text.split("\\s+");
@@ -293,6 +304,8 @@ public class MenuHandler implements CommandHandler {
         }
     }
 
+    // Kiểm tra ADMIN trước khi lấy nhật ký và định dạng thông tin thao tác.
+    // Repository trả thứ tự thời điểm giảm dần, tiếp đến ID để bản ghi cùng thời điểm vẫn ổn định.
     private void showAuditLogs(Long chatId, User adminUser, BotMessageSender messageSender) {
         if (adminUser.getRole() != Role.ADMIN) {
             messageSender.sendNotice(chatId, "Bạn không có quyền thực hiện chức năng này.");

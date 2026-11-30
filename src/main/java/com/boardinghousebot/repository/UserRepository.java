@@ -10,6 +10,9 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Truy vấn tài khoản theo Telegram ID, vai trò, tên và phòng đang được xếp.
+ */
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
 

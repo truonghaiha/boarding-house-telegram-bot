@@ -31,6 +31,8 @@ public final class BotUiSessionManager {
 
     public BotUiSessionManager(Supplier<TelegramClient> client) { this.client = client; }
 
+    // Chọn phiên theo cặp chat ID và Telegram ID, rồi tạo adapter riêng cho update hiện tại.
+    // Thông báo từ sự kiện vẫn dùng bộ gửi độc lập, không làm thay đổi lịch sử điều hướng.
     public Request open(Update update, User user, BotMessageSender events, ConversationStateService states) {
         Long chatId = update.hasCallbackQuery() ? update.getCallbackQuery().getMessage().getChatId() : update.getMessage().getChatId();
         Session session = sessions.computeIfAbsent(new Key(chatId, user.getTelegramId()), key -> new Session());
@@ -48,6 +50,7 @@ public final class BotUiSessionManager {
         Screen screen;
         int page;
         String pendingMenu;
+        // Ngữ cảnh gắn với ID tin nhắn giúp các menu cũ giữ đúng lịch sử, bộ lọc và trang của chính nó.
         final Map<Integer, ViewContext> views = new HashMap<>();
         final Deque<VisitedScreen> history = new ArrayDeque<>();
     }
@@ -76,6 +79,8 @@ public final class BotUiSessionManager {
         }
 
         /** Old menus remain usable. Restore only navigation context; handlers check current rights. */
+        // Khi bấm nút điều hướng cũ, khôi phục màn hình, trang và bộ lọc từ đúng tin nhắn nguồn.
+        // Chỉ khôi phục ngữ cảnh xem; bot và handler vẫn kiểm tra quyền hiện tại trước khi xử lý.
         public boolean acceptsCallback() {
             if (update.hasCallbackQuery() && (navigationAction(action) || "UI_BACK".equals(action) || action.startsWith("UI_PAGE_"))) {
                 ViewContext view = session.views.get(update.getCallbackQuery().getMessage().getMessageId());
@@ -90,6 +95,8 @@ public final class BotUiSessionManager {
             return true;
         }
 
+        // Bắt đầu ngữ cảnh menu mới và xóa lịch sử Quay lại đang dùng.
+        // Không sửa tin nhắn hoặc gỡ keyboard của các menu đã gửi trước đó.
         public void newSession() {
             session.screen = null;
             session.history.clear();
@@ -100,6 +107,8 @@ public final class BotUiSessionManager {
         public void action(String value) { action = value; }
         public String pendingMenu() { return session.pendingMenu; }
 
+        // Ánh xạ handler hiện tại về menu chức năng phù hợp với vai trò.
+        // Menu này được dùng làm đích trở về sau hủy nhập liệu hoặc gửi kết quả thao tác.
         public void returnMenu(String command) {
             returnMenu = switch (command) {
                 case "/room" -> user.getRole() == Role.MEMBER ? "MEMBER_ROOM" : "LANDLORD_ROOMS";
@@ -113,6 +122,8 @@ public final class BotUiSessionManager {
             };
         }
 
+        // Đọc màn hình trước từ lịch sử và trả hành động cùng bộ lọc cho bot định tuyến lại.
+        // Chỉ các hành động điều hướng an toàn mới được ghi làm đích; không khôi phục wizard để ghi lại dữ liệu.
         public Destination back() {
             VisitedScreen previous = session.history.peekLast();
             if (previous == null) return new Destination("MAIN_MENU", Map.of());
@@ -122,6 +133,8 @@ public final class BotUiSessionManager {
         }
 
         /** Paging uses an immutable view snapshot and never re-executes a business action. */
+        // Dựng trang mới từ bản chụp màn hình sau khi đối chiếu vai trò hiện tại.
+        // Không thực thi lại hành động tạo, sửa hoặc xác nhận chỉ vì người dùng đổi trang.
         public boolean page(String callback) {
             if (session.screen == null || session.screen.role() != user.getRole()) return false;
             try {
@@ -150,11 +163,15 @@ public final class BotUiSessionManager {
             sendMessage(targetChatId, text);
         }
 
+        // Gửi câu hỏi mới và giữ menu đích để xử lý hủy trong luồng nhập.
+        // Bàn phím được chuẩn hóa theo wizard, không chỉnh sửa các tin nhắn đã gửi.
         @Override
         public void sendPrompt(Long targetChatId, String text) {
             sendPrompt(targetChatId, text, TelegramKeyboardUtil.getCancelKeyboard());
         }
 
+        // Gửi câu hỏi mới và giữ menu đích để xử lý hủy trong luồng nhập.
+        // Bàn phím được chuẩn hóa theo wizard, không chỉnh sửa các tin nhắn đã gửi.
         @Override
         public void sendPrompt(Long targetChatId, String text, InlineKeyboardMarkup keyboard) {
             if (Objects.equals(targetChatId, chatId)) {
@@ -165,6 +182,8 @@ public final class BotUiSessionManager {
             events.sendMessageWithKeyboard(targetChatId, text, wizardKeyboard(keyboard));
         }
 
+        // Gửi biên nhận nghiệp vụ riêng vào lịch sử chat trước khi mở menu tiếp theo.
+        // Hai tin nhắn độc lập giúp kết quả thao tác vẫn đọc được khi người dùng tiếp tục điều hướng.
         @Override
         public void sendResultAndMenu(Long targetChatId, String result, InlineKeyboardMarkup keyboard) {
             events.sendMessage(targetChatId, result);
@@ -182,6 +201,8 @@ public final class BotUiSessionManager {
             show(targetChatId, text, keyboard, null);
         }
 
+        // Tạo bản chụp nội dung và keyboard, cập nhật cấp điều hướng khi bộ chức năng thay đổi.
+        // Giữ bản sao lịch sử cũ để phục hồi nếu gửi màn hình mới thất bại.
         private void show(Long targetChatId, String text, InlineKeyboardMarkup keyboard, String parseMode) {
             if (!Objects.equals(targetChatId, chatId)) {
                 events.sendMessageWithKeyboard(targetChatId, text, keyboard);
@@ -222,6 +243,8 @@ public final class BotUiSessionManager {
             }
         }
 
+        // Giới hạn trang hợp lệ, ghép nội dung với keyboard rồi gửi bằng SendMessage.
+        // Nếu Markdown lỗi thì thử văn bản thuần; chỉ cập nhật phiên và ngữ cảnh tin nhắn sau khi gửi phù hợp.
         private void render(Screen screen, int requestedPage) {
             int pages = Math.max(screen.textPages().size(), buttonPageCount(screen.keyboard()));
             int page = Math.max(0, Math.min(requestedPage, pages - 1));
@@ -258,6 +281,8 @@ public final class BotUiSessionManager {
             }
         }
 
+        // Chia các lựa chọn theo trang và giữ nút điều hướng hoặc Hủy ở vị trí cần thiết.
+        // Nút Quay lại theo ngữ cảnh được chuyển sang UI_BACK để dùng đúng lịch sử tin nhắn nguồn.
         private InlineKeyboardMarkup pageKeyboard(Screen screen, int page, int pages) {
             List<InlineKeyboardRow> choices = new ArrayList<>();
             List<InlineKeyboardRow> navigation = new ArrayList<>();
@@ -315,6 +340,8 @@ public final class BotUiSessionManager {
         }
 
         /** Keep step choices, skip and confirmation controls; cancellation is the only exit. */
+        // Giữ lựa chọn, Bỏ qua và Xác nhận; loại Quay lại và Menu chính khi luồng nhập đang mở.
+        // Bổ sung một nút Hủy nếu chưa có để mỗi bước đều có lối thoát mà không tạo nút trùng.
         private InlineKeyboardMarkup wizardKeyboard(InlineKeyboardMarkup keyboard) {
             List<InlineKeyboardRow> rows = new ArrayList<>();
             for (InlineKeyboardRow row : copyKeyboard(keyboard).getKeyboard()) {
@@ -412,6 +439,8 @@ public final class BotUiSessionManager {
                 || screen.role() == Role.MEMBER && actions.equals(controlActions(TelegramKeyboardUtil.getUnassignedMemberMenu()));
     }
 
+    // Nhận diện những hành động đọc có thể lưu làm đích Quay lại.
+    // Các hành động ghi dữ liệu hoặc xác nhận không được đưa vào danh sách phát lại này.
     private static boolean navigationAction(String action) {
         if (action == null) return false;
         return Set.of("MAIN_MENU", "/menu", "/start", "/help", "/room", "/tenant", "/contract", "/invoice", "/meter", "/maintenance", "/notification", "ACCOUNT_INFO", "ADMIN_USERS", "ADMIN_LIST_USERS",
@@ -439,6 +468,8 @@ public final class BotUiSessionManager {
         return Math.max(1, (int) ((rows + BUTTON_PAGE_SIZE - 1) / BUTTON_PAGE_SIZE));
     }
 
+    // Chia nội dung dài gần ranh giới đoạn hoặc dòng để phù hợp trang tin nhắn.
+    // Tránh cắt giữa cặp surrogate của ký tự Unicode, chẳng hạn biểu tượng emoji.
     private static List<String> textPages(String text) {
         List<String> pages = new ArrayList<>();
         while (text.length() > TEXT_PAGE_SIZE) {

@@ -18,6 +18,7 @@ Phạm vi: **một nhà trọ, nhiều LANDLORD cùng quản lý dữ liệu chu
 - Cần kết thúc hợp đồng ACTIVE và đưa người thuê khỏi phòng trước khi cấp LANDLORD. Thu hồi LANDLORD không tự xếp người đó vào phòng.
 - Các thao tác đổi role hủy luồng nhập liệu đang chờ của tài khoản bị thay đổi.
 - Menu, lệnh trực tiếp, callback và các luồng nhập liệu đều kiểm tra quyền. Xem chi tiết theo ID còn kiểm tra quyền trên bản ghi cụ thể.
+- Nhật ký và danh sách thông báo hiển thị bản ghi mới nhất trước; khi trùng thời điểm ghi, bản ghi có ID lớn hơn đứng trước.
 
 ## Phạm vi lịch sử thuê
 
@@ -34,7 +35,7 @@ Bảng `room_stays` lưu thời điểm vào/rời phòng. Xếp phòng, chuyể
 
 ## Công nghệ và cấu trúc
 
-- Java 17+, Spring Boot 3.3.4, Maven.
+- JDK 17, Spring Boot 3.3.4, Maven.
 - Spring Data JPA/Hibernate, SQLite, Telegram Bot API.
 - `bot/handler`: giao diện Telegram và xử lý lệnh.
 - `service`: nghiệp vụ, phân quyền, thống kê và lịch sử cư trú.
@@ -43,6 +44,13 @@ Bảng `room_stays` lưu thời điểm vào/rời phòng. Xếp phòng, chuyể
 - Command, State, Strategy và Observer là các mẫu thiết kế chính.
 
 ## Cấu hình và chạy
+
+### Yêu cầu và chuẩn bị
+
+- Cài **JDK 17** và đặt `JAVA_HOME` trỏ tới thư mục JDK; kiểm tra bằng `java -version`.
+- Có kết nối Internet để tải Maven/thư viện lần đầu và kết nối Telegram khi chạy bot.
+- Dự án có Maven Wrapper, không bắt buộc cài Maven riêng. Chạy các lệnh từ thư mục chứa `pom.xml`.
+- Tạo bot bằng BotFather trên Telegram để lấy username và token; dùng Telegram ID của người quản trị cho `TELEGRAM_ADMIN_ID`.
 
 Tạo `.env` theo `.env.example`, điền `TELEGRAM_BOT_USERNAME`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ADMIN_ID`.
 Có thể cấu hình đầu mối liên hệ công khai của nhà trọ bằng `BOARDING_HOUSE_CONTACT_NAME`,
@@ -53,27 +61,70 @@ Không đưa token thật hoặc `.env` lên Git.
 
 Nếu ID bị thiếu/sai hoặc tài khoản ADMIN mới còn phòng/hợp đồng ACTIVE, ứng dụng dừng khởi động với lỗi rõ ràng trước khi nhận tin nhắn Telegram. Không chuyển quyền dở dang. Với người đang thuê, giữ ID ADMIN hiện tại để chạy bot, xử lý hợp đồng và đưa người đó ra khỏi phòng, rồi đổi cấu hình sang ID mới và khởi động lại.
 
-```sh
-mvn spring-boot:run
+Trên Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+# Điền cấu hình thật vào .env trước khi chạy lệnh tiếp theo.
+.\mvnw.cmd spring-boot:run
 ```
+
+Trên Linux/macOS:
+
+```sh
+cp .env.example .env
+# Điền cấu hình thật vào .env trước khi chạy lệnh tiếp theo.
+sh mvnw spring-boot:run
+```
+
+Chỉ sao chép file mẫu khi chưa có `.env`, tránh ghi đè cấu hình đang dùng.
+Nếu đã cài Maven, có thể thay `.\mvnw.cmd` hoặc `sh mvnw` bằng `mvn`.
+SQLite tự tạo `boarding_house.db` và các bảng khi chạy lần đầu trong thư mục chưa có database;
+không cần cài máy chủ cơ sở dữ liệu hay nhập file SQL riêng.
+Sau khi bot khởi động, tài khoản có ID quản trị gửi `/start` để đăng ký ADMIN.
+Tài khoản khác gửi `/start` để đăng ký MEMBER; ADMIN dùng `/promote <Telegram_ID>` để cấp LANDLORD.
 
 Lệnh cơ bản: `/start`, `/menu`, `/help`, `/cancel`.
 ADMIN có thể dùng `/search_users <từ khóa>` hoặc nút Tìm kiếm.
 
 ## Kiểm thử
 
-```sh
-mvn test
+```powershell
+.\mvnw.cmd clean test
 ```
 
+Trên Linux/macOS dùng `sh mvnw clean test`.
 Kiểm thử dùng SQLite trong bộ nhớ và tắt kết nối bot Telegram; không dùng database thật hoặc token trong `.env`.
-Lượt xác minh ngày 21/10/2026 với Java 17, chạy `mvn compile test-compile test`: **662 kiểm thử, 0 lỗi, 0 thất bại, 0 bỏ qua**.
+
+## Đóng gói và chạy JAR
+
+```powershell
+.\mvnw.cmd clean package
+java -jar target/boarding-house-bot-0.0.1-SNAPSHOT.jar
+```
+
+Trên Linux/macOS dùng `sh mvnw clean package`, sau đó chạy cùng lệnh `java -jar`.
+Lệnh `package` chạy kiểm thử và tạo JAR chứa các thư viện cần thiết.
+Chạy JAR từ thư mục dự án có `.env` để dùng đúng cấu hình và database.
 
 ## Dữ liệu và dọn dẹp
 
 `boarding_house.db` chứa dữ liệu đang sử dụng; không reset hoặc xóa khi dọn dự án. Giữ các bản sao lưu database cho đến khi xác nhận không còn cần khôi phục.
 `.env` chứa cấu hình riêng; `.idea/` chứa cấu hình IDE. Các file này và database được bỏ qua bởi Git.
 `target/` chỉ chứa kết quả biên dịch và báo cáo kiểm thử, có thể tạo lại bằng Maven.
+
+## Bản ZIP nộp mã nguồn
+
+Bản nộp gồm `src/` (cả mã chính và kiểm thử), `docs/`, `pom.xml`, `README.md`,
+`.env.example`, `.gitignore`, `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties`
+và `AGENTS.md` (hướng dẫn bảo trì mã nguồn).
+Giữ các file bắt đầu bằng dấu chấm khi giải nén hoặc sao chép.
+
+Không đưa `.git/`, `.idea/`, `target/`, `.env`, database đang dùng, bản sao lưu hay log vào ZIP.
+Máy chấm tạo `.env` riêng theo hướng dẫn trên; dữ liệu demo mới được tạo qua bot.
+Các file riêng trên máy phát triển vẫn được giữ để tiếp tục sử dụng.
+Nếu đề bài yêu cầu báo cáo, slide, video demo hoặc biểu mẫu riêng, cần nộp thêm các tài liệu đó;
+chúng không được thay thế bởi mã nguồn và README.
 
 ## Tài liệu chức năng
 

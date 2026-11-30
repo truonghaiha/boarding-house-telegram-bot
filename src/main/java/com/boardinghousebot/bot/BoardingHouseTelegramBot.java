@@ -37,6 +37,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Nhận Telegram update, xác định handler và điều phối phiên giao diện cho từng lượt tương tác.
+ */
 @Component
 @DependsOn("adminRoleSynchronization")
 public class BoardingHouseTelegramBot implements LongPollingSingleThreadUpdateConsumer, BotMessageSender {
@@ -61,11 +64,14 @@ public class BoardingHouseTelegramBot implements LongPollingSingleThreadUpdateCo
         this.userService = userService;
         this.stateService = stateService;
         this.roomStayService = roomStayService;
+        // Spring cung cấp danh sách CommandHandler; bảng tra cứu chọn xử lý theo tên lệnh mà không tự tạo handler.
         for (CommandHandler handler : commandHandlers) {
             this.commandHandlerMap.put(handler.getCommand(), handler);
         }
     }
 
+    // Chỉ tạo Telegram client và đăng ký long polling khi token được cấu hình.
+    // Sau khi đăng ký bot, công bố các lệnh cơ bản; môi trường không có token không mở kết nối bot.
     @PostConstruct
     public void init() {
         String token = telegramConfig.getBotToken();
@@ -104,6 +110,8 @@ public class BoardingHouseTelegramBot implements LongPollingSingleThreadUpdateCo
         }
     }
 
+    // Điểm nhận update chung: xác định tài khoản, mở phiên UI và xử lý hủy, bỏ qua, Quay lại hoặc phân trang.
+    // Chọn handler theo lệnh hoặc bước nhập hiện tại; lỗi nghiệp vụ được phản hồi trong chat và callback được xác nhận ở cuối lượt.
     @Override
     public void consume(Update update) {
         BotUiSessionManager.Request ui = null;
@@ -146,6 +154,7 @@ public class BoardingHouseTelegramBot implements LongPollingSingleThreadUpdateCo
                 update = navigationUpdate(update, commandText);
                 ui.action(commandText);
             }
+            // Khôi phục hành động đọc và bộ lọc; không phục hồi bước nhập liệu hay quyền của màn hình trước.
             if ("UI_BACK".equals(commandText)) {
                 var destination = ui.back();
                 stateService.clearState(telegramId);
@@ -157,6 +166,7 @@ public class BoardingHouseTelegramBot implements LongPollingSingleThreadUpdateCo
             if (commandText != null && commandText.startsWith("UI_PAGE_")) {
                 String sourceAction = ui.screenAction();
                 CommandHandler source = findHandler(sourceAction, null);
+                // Trang từ menu cũ cũng phải kiểm tra ADMIN cấu hình và quyền hiện tại trước khi xem bản chụp.
                 boolean privilegedAdminView = sourceAction.startsWith("ADMIN_") || sourceAction.startsWith("/search_users");
                 boolean configuredAdmin = !privilegedAdminView
                         || new com.boardinghousebot.service.AuthorizationService(telegramConfig).hasRole(user, Role.ADMIN);
@@ -227,12 +237,16 @@ public class BoardingHouseTelegramBot implements LongPollingSingleThreadUpdateCo
         }
     }
 
+    // Chuẩn hóa lệnh menu nhập tay bằng cách bỏ tham số và hậu tố @bot.
+    // Chỉ /start và /menu được nhận tại bước này để mở phiên điều hướng mới.
     private String typedMenuCommand(Update update) {
         if (!update.hasMessage() || !update.getMessage().hasText()) return null;
         String command = update.getMessage().getText().trim().split("\\s+", 2)[0].split("@", 2)[0];
         return "/start".equals(command) || "/menu".equals(command) ? command : null;
     }
 
+    // Dựng update nội bộ cho hành động điều hướng, giữ người gửi và chat của update gốc.
+    // Hành động bắt đầu bằng / đi qua đường tin nhắn, hành động còn lại đi qua đường callback hiện có.
     private Update navigationUpdate(Update source, String action) {
         Update replay = new Update();
         if (action.startsWith("/")) {
@@ -328,6 +342,8 @@ public class BoardingHouseTelegramBot implements LongPollingSingleThreadUpdateCo
         }
     }
 
+    // Chọn handler từ bước hội thoại đang nhập hoặc từ lệnh, tiền tố callback.
+    // Nhờ vậy văn bản trả lời một câu hỏi được đưa về đúng luồng thay vì hiểu như lệnh mới.
     private CommandHandler findHandler(String commandText, Long telegramId) {
         if ("MAIN_MENU".equals(commandText) || "/menu".equals(commandText) || "/help".equals(commandText)) {
             return commandHandlerMap.get("/help".equals(commandText) ? "/help" : "/menu");

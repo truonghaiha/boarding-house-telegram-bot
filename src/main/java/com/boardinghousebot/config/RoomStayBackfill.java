@@ -21,12 +21,15 @@ public class RoomStayBackfill implements ApplicationRunner {
     public RoomStayBackfill(UserRepository users, ContractRepository contracts, RoomStayRepository stays, RoomStayService service) {
         this.users = users; this.contracts = contracts; this.stays = stays; this.service = service;
     }
+    // Duyệt MEMBER đang có phòng nhưng chưa có lịch sử của phòng tương ứng để bổ sung một lần.
+    // Chỉ hợp đồng ACTIVE khớp phòng của người đứng tên là bằng chứng cho ngày cũ; còn lại lấy thời điểm nâng cấp.
     @Override @Transactional
     public void run(ApplicationArguments args) {
         LocalDateTime now = LocalDateTime.now();
         for (var member : users.findByRoleWithRoom(Role.MEMBER)) {
             if (member.getRoom() == null || !stays.findByMemberTelegramIdAndRoomId(member.getTelegramId(), member.getRoom().getId()).isEmpty()) continue;
             // Only the named tenant's matching active contract establishes an earlier date.
+            // Không suy đoán ngày vào ở của người ở cùng từ hợp đồng đứng tên người khác.
             LocalDateTime joined = contracts.findActiveContractByMemberTelegramId(member.getTelegramId())
                     .filter(c -> c.getRoom().getId().equals(member.getRoom().getId()))
                     .map(c -> c.getStartDate().atStartOfDay()).filter(date -> !date.isAfter(now)).orElse(now);

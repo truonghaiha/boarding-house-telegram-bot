@@ -6,10 +6,13 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/**
+ * Truy vấn nhật ký mới nhất trước, dùng ID giảm dần để xác định thứ tự khi trùng thời điểm.
+ */
 @Repository
 public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
 
-    List<AuditLog> findByTelegramIdOrderByCreatedAtDesc(Long telegramId);
+    List<AuditLog> findByTelegramIdOrderByCreatedAtDescIdDesc(Long telegramId);
 
-    List<AuditLog> findAllByOrderByCreatedAtDesc();
+    List<AuditLog> findAllByOrderByCreatedAtDescIdDesc();
 }

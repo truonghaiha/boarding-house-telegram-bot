@@ -11,6 +11,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Truy vấn hợp đồng và tải kèm người đứng tên, phòng khi cần hiển thị hoặc kiểm tra nghiệp vụ.
+ */
 @Repository
 public interface ContractRepository extends JpaRepository<Contract, Long> {
 

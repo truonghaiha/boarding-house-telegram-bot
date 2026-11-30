@@ -10,6 +10,9 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Truy vấn chỉ số tháng cũ theo phòng, loại tiện ích và kỳ tháng/năm.
+ */
 @Repository
 public interface MeterReadingRepository extends JpaRepository<MeterReading, Long> {
 

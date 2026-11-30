@@ -171,6 +171,5 @@ callback menu cũ vẫn được phân quyền; Quay lại/phân trang giữ đ�
 Các kiểm thử handler cũ được cập nhật theo ý nghĩa hiển thị mới; kiểm thử nghiệp vụ,
 phân quyền và SQLite vẫn chạy trong toàn bộ suite.
 
-Môi trường hiện tại dùng Java 26 với Byte Buddy cũ, nên kiểm thử được chạy cùng
-`-Dnet.bytebuddy.experimental=true`. Không thay dependency hoặc cấu hình dự án
-chỉ để xử lý khác biệt của máy này. Không commit hoặc push.
+Chạy kiểm thử bằng JDK 17 với `mvn clean test` hoặc Maven Wrapper theo
+[hướng dẫn trong README](../README.md#kiểm-thử).

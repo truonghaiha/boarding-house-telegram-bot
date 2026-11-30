@@ -16,6 +16,8 @@ public final class RoomFloorUtil {
 
     private RoomFloorUtil() {}
 
+    // Mã số phòng được chia cho 100 để suy tầng, chỉ nhận mã số có tầng và số phòng con hợp lệ.
+    // Mã cũ không phù hợp đi vào nhóm OTHER, không bị mất khỏi danh sách.
     public static String floorOf(Room room) {
         String number = room.getRoomNumber();
         if (number == null || !number.trim().matches("[0-9]+")) return UNKNOWN_FLOOR;
@@ -29,6 +31,8 @@ public final class RoomFloorUtil {
         return UNKNOWN_FLOOR.equals(floor) ? "Chưa xác định tầng" : "Tầng " + floor;
     }
 
+    // Gom các phòng vào TreeMap để tầng được sắp theo giá trị số và OTHER nằm cuối.
+    // Trong mỗi tầng, sắp mã phòng theo số khi có thể rồi mới dùng thứ tự chuỗi.
     public static Map<String, List<Room>> groupRooms(List<Room> rooms) {
         Map<String, List<Room>> floors = new TreeMap<>((left, right) -> {
             if (left.equals(right)) return 0;

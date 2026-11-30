@@ -18,6 +18,8 @@ public class CheckoutSettlementService {
         this.contractService=contractService;
     }
 
+    // Chỉ xét hợp đồng còn ACTIVE và đã có ít nhất một hóa đơn trả phòng.
+    // Nếu mọi hóa đơn đều hết nợ, gọi chung nghiệp vụ kết thúc hợp đồng để đưa các người thuê ra khỏi phòng.
     @Transactional
     public void settle(Long actor, Long contractId) {
         if(contractId==null) return;

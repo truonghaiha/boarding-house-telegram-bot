@@ -12,6 +12,9 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 
+/**
+ * Quản lý lịch sử đơn giá chung và thông báo khi chủ trọ thay đổi giá điện hoặc nước.
+ */
 @Service
 public class UtilityRateService {
     private final UtilityRateRepository rates;
@@ -29,12 +32,16 @@ public class UtilityRateService {
     public static LocalDate today() { return LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")); }
     @Transactional(readOnly = true)
     public Optional<UtilityRate> current(UtilityType type) { return at(type, today()); }
+    // Chọn bản ghi có ngày hiệu lực gần nhất nhưng không sau ngày cần tra.
+    // Nếu cùng ngày thì ID lớn hơn được ưu tiên, phản ánh lần cập nhật mới nhất trong ngày đó.
     @Transactional(readOnly = true)
     public Optional<UtilityRate> at(UtilityType type, LocalDate date) {
         return rates.findFirstByUtilityTypeAndEffectiveDateLessThanEqualOrderByEffectiveDateDescIdDesc(type, date);
     }
     // Monthly readings have no dated consumption breakdown. New readings use the latest
     // effective rate in that billing month; saved readings/invoices retain their snapshots.
+    // Tra đơn giá cuối tháng cho bản ghi theo tháng của luồng cũ.
+    // Không sửa lại đơn giá trên chỉ số hoặc hóa đơn đã lưu trước đó.
     @Transactional(readOnly = true)
     public BigDecimal forPeriod(UtilityType type, int month, int year) {
         if (month < 1 || month > 12 || year < 2000 || year > 2100)
@@ -43,6 +50,8 @@ public class UtilityRateService {
         return at(type, end).orElseThrow(() -> new BusinessException(
                 "Chưa thiết lập giá " + type.getDisplayName() + " chung cho kỳ này. Vui lòng cập nhật trong Điện nước.")).getUnitPrice();
     }
+    // Kiểm tra LANDLORD và mức giá; nếu giá không đổi thì dùng lại bản ghi hiện tại.
+    // Khi có đổi giá, lưu lịch sử, nhật ký và thông báo trong giao dịch; Telegram được gửi sau commit.
     @Transactional
     public UtilityRate update(Long landlordId, UtilityType type, BigDecimal price) {
         var landlord = users.findByTelegramId(landlordId)

@@ -12,6 +12,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
+/**
+ * Quản lý bản nháp điện nước, chốt kỳ thuê và phát hành hóa đơn kèm thông báo trong giao dịch.
+ */
 @Service
 @Transactional
 public class UtilityCycleService {
@@ -36,11 +39,15 @@ public class UtilityCycleService {
     }
     private void landlord(Long id) { auth.requireLandlord(users.findByTelegramId(id).orElseThrow(() -> error("Không tìm thấy người dùng."))); }
     private BusinessException error(String text) { return new BusinessException(text); }
+    // Kiểm tra LANDLORD rồi lấy các hợp đồng ACTIVE cùng dữ liệu phòng và người đứng tên.
+    // Những hợp đồng này là nguồn chọn phòng cho luồng điện nước hiện tại.
     public List<Contract> activeContracts(Long actor) {
         landlord(actor);
         return contracts.findAllWithDetails().stream().filter(c -> c.getStatus()==ContractStatus.ACTIVE).toList();
     }
     public record DueRoom(Long roomId,String roomNumber,LocalDate dueDate,Long cycleId) {}
+    // Tìm phòng có kỳ cần lập hóa đơn trong ba ngày tới hoặc đã đến hạn.
+    // Có thể tính kỳ tiếp theo từ lịch hợp đồng mà không tạo bản nháp khi chỉ xem danh sách.
     @Transactional(readOnly=true)
     public List<DueRoom> upcomingInvoiceRooms(Long actor) {
         landlord(actor);
@@ -69,6 +76,8 @@ public class UtilityCycleService {
         result.sort(Comparator.comparing(DueRoom::dueDate).thenComparing(DueRoom::roomNumber));
         return result;
     }
+    // Tải kỳ cùng hợp đồng, phòng và người đứng tên trước khi kiểm tra quyền xem.
+    // MEMBER chỉ được đọc kỳ đã chốt và thuộc phạm vi hợp đồng hoặc lịch sử cư trú của mình.
     public UtilityCycle get(Long actor, Long id) {
         var user=users.findByTelegramId(actor).orElseThrow(() -> error("Không tìm thấy người dùng."));
         var c=cycles.details(id).orElseThrow(() -> error("Không tìm thấy kỳ điện nước."));
@@ -82,6 +91,8 @@ public class UtilityCycleService {
         }
         return c;
     }
+    // Người đứng tên hợp đồng được xem kỳ; người ở cùng được xét khoảng cư trú giao với kỳ.
+    // Thời điểm chốt, hoặc thời điểm tạo khi chưa chốt, còn được dùng để giới hạn quyền xem.
     private boolean canRead(User user, UtilityCycle c) {
         return user.getTelegramId().equals(c.getContract().getMember().getTelegramId())
                 || stays.canReadInterval(user,c.getContract().getRoom().getId(),c.getPeriodStart(),c.getPeriodEnd(),c.getFinalizedAt()!=null?c.getFinalizedAt():c.getCreatedAt());
@@ -94,6 +105,8 @@ public class UtilityCycleService {
     }
     public record MemberCycleView(String roomNumber,LocalDate start,LocalDate end,
             BigDecimal electricityStart,BigDecimal electricityEnd,BigDecimal waterStart,BigDecimal waterEnd,boolean finalized) {}
+    // Tạo dữ liệu chỉ đọc cho kỳ hiện tại của phòng đang thuê, không tự mở thêm kỳ.
+    // Khi chủ trọ còn nhập nháp, chỉ công khai số đầu đã xác nhận và lịch kỳ, ẩn số cuối chưa chốt.
     @Transactional(readOnly=true)
     public Optional<MemberCycleView> currentForMember(Long actor) {
         var user=users.findByTelegramId(actor).orElseThrow(() -> error("Không tìm thấy người dùng."));
@@ -118,16 +131,21 @@ public class UtilityCycleService {
                 c.isFinalized()?c.getPeriodEnd():c.getPlannedEnd(),c.getPreviousElectricity(),
                 c.isFinalized()?c.getElectricity():null,c.getPreviousWater(),c.isFinalized()?c.getWater():null,c.isFinalized()));
     }
+    // Tìm hợp đồng ACTIVE của phòng rồi chuyển sang luồng mở kỳ theo hợp đồng.
+    // Phòng chưa có hợp đồng hợp lệ sẽ dừng tại đây với lỗi nghiệp vụ.
     public UtilityCycle open(Long actor, Long roomId) {
         landlord(actor);
         Contract contract=contracts.findActiveContractByRoomId(roomId).orElseThrow(() -> error("Phòng chưa có hợp đồng đang hiệu lực. Vui lòng tạo hợp đồng trước."));
         return openContract(actor,contract.getId());
     }
+    // Dùng lại bản nháp nếu có; nếu chưa có số ban đầu thì tạo bản ghi mốc tại ngày bắt đầu hợp đồng.
+    // Kỳ tiếp theo kế thừa số cuối kỳ trước, tính lịch từ ngày gốc và lấy đơn giá theo mốc đầu kỳ.
     public UtilityCycle openContract(Long actor,Long contractId) {
         landlord(actor);
         Contract contract=contracts.findByIdWithDetails(contractId).orElseThrow(() -> error("Không tìm thấy hợp đồng."));
         var history=cycles.findByContractIdOrderByIdDesc(contract.getId());
         var draft=history.stream().filter(c -> !c.isFinalized()).findFirst();
+        // Bản nháp nằm trong database nên có thể tiếp tục sau khi hủy wizard hoặc khởi động lại bot.
         if (draft.isPresent()) return get(actor,draft.get().getId());
         var c=new UtilityCycle(); c.setContract(contract);
         var last=history.stream().filter(UtilityCycle::isFinalized).findFirst();
@@ -153,6 +171,8 @@ public class UtilityCycleService {
         c.setReadingDate(c.isBaseline()?contract.getStartDate():BillingDates.today());
         return cycles.saveAndFlush(c);
     }
+    // Tập trung kiểm tra quyền sửa kỳ trước các thao tác nhập số hoặc điều chỉnh.
+    // Kỳ đã có hóa đơn hoặc số chốt đã được dùng mở kỳ sau không còn được sửa trực tiếp.
     private UtilityCycle editable(Long actor, Long id) {
         landlord(actor); var c=get(actor,id);
         if (invoices.existsByUtilityCycleId(id)) throw error("Kỳ này đã phát hành hóa đơn, không thể sửa trực tiếp.");
@@ -160,12 +180,15 @@ public class UtilityCycleService {
             throw error("Kỳ tiếp theo đã được mở. Không thể sửa số đầu kỳ của kỳ tiếp theo.");
         return c;
     }
+    // Thoát lựa chọn chốt kỳ hoặc trả phòng của bản nháp, giữ nguyên số điện và nước đã nhập.
+    // Khôi phục lịch và tiền phòng theo hợp đồng; bản ghi đã chốt được giữ nguyên.
     public void cancelDraft(Long actor, Long id) {
         landlord(actor);
         var c=get(actor,id);
         if(c.isFinalized() || c.getFinalizedAt()!=null) return;
         if(invoices.existsByUtilityCycleId(id)) throw error("Kỳ này đã có hóa đơn, không thể hủy.");
         if(!c.isBaseline()) {
+            // Chỉ bỏ lựa chọn chốt; số điện, nước đã lưu nháp vẫn được giữ để tiếp tục nhập sau.
             c.setCheckout(false);
             c.setAdjusted(false);
             c.setPeriodEnd(c.getPlannedEnd());
@@ -173,6 +196,8 @@ public class UtilityCycleService {
             cycles.saveAndFlush(c);
         }
     }
+    // Kiểm tra chỉ số không âm, giới hạn độ lớn và không nhỏ hơn số đầu kỳ rồi lưu ngay bản nháp.
+    // Ngày đọc lấy từ ngày bắt đầu hợp đồng cho số ban đầu, hoặc hôm nay cho số cuối kỳ.
     public UtilityCycle reading(Long actor, Long id, boolean electricity, BigDecimal value) {
         var c=editable(actor,id);
         if (value==null || value.signum()<0 || value.scale()>2 || value.precision()>12) throw error("Chỉ số phải không âm, tối đa 2 chữ số thập phân.");
@@ -183,6 +208,8 @@ public class UtilityCycleService {
         c.setFinalized(false);
         return cycles.saveAndFlush(c);
     }
+    // Kiểm tra mốc đọc so với lịch kỳ trước khi ghi lựa chọn chốt theo ngày thực tế.
+    // Trả phòng sớm vẫn dùng toàn bộ tiền thuê một kỳ của hợp đồng, không tự chia tiền theo ngày.
     public UtilityCycle adjust(Long actor,Long id,BigDecimal agreedRent,boolean checkout) {
         var c=editable(actor,id);
         if (c.isBaseline()) throw error("Cần ghi số ban đầu trước khi chốt trả phòng.");
@@ -194,20 +221,30 @@ public class UtilityCycleService {
         if (agreedRent==null || agreedRent.signum()<0 || agreedRent.scale()>2 || agreedRent.precision()>12) throw error("Tiền phòng phải không âm, tối đa 2 chữ số thập phân.");
         c.setCheckout(checkout); c.setAdjusted(true); c.setRent(agreedRent); c.setFinalized(false); return cycles.saveAndFlush(c);
     }
+    // Kiểm tra quyền sửa, phiên bản và đủ số điện nước trước khi xác nhận kỳ.
+    // Nhánh xử lý phân biệt số ban đầu, chốt theo lịch và chốt theo ngày đọc thực tế.
     public UtilityCycle finalizeCycle(Long actor,Long id,Long version) {
         return finalizeCycle(actor,id,version,false);
     }
+    // Chuyển sang nhánh chốt theo kỳ đã lên lịch để giữ mốc kết thúc theo hợp đồng.
+    // Ngày nhập chỉ số sớm hoặc muộn không được dùng để dời lịch của kỳ này.
     public UtilityCycle finalizePeriod(Long actor,Long id,Long version) {
         return finalizeCycle(actor,id,version,true);
     }
+    // Gộp chốt kỳ và phát hành hóa đơn trong giao dịch hiện tại.
+    // Số ban đầu chỉ được xác nhận làm mốc; chỉ kỳ tiêu thụ mới tạo hóa đơn.
     public UtilityCycle confirmAndInvoice(Long actor,Long id,Long version,boolean scheduled) {
         var c=finalizeCycle(actor,id,version,scheduled);
+        // Chốt và phát hành cùng giao dịch: lỗi ở bước hóa đơn làm rollback cả việc chốt kỳ.
         if(!c.isBaseline()) publish(actor,id,c.getVersion());
         return c;
     }
+    // Kiểm tra quyền sửa, phiên bản và đủ số điện nước trước khi xác nhận kỳ.
+    // Nhánh xử lý phân biệt số ban đầu, chốt theo lịch và chốt theo ngày đọc thực tế.
     private UtilityCycle finalizeCycle(Long actor,Long id,Long version,boolean scheduled) {
         var c=editable(actor,id);
         if (c.isFinalized()) throw error("Kỳ này đã chốt. Vui lòng mở lại chi tiết.");
+        // So với phiên bản người dùng đã xem, tránh xác nhận dữ liệu bị sửa từ lượt tương tác khác.
         if (!Objects.equals(c.getVersion(),version)) throw error("Dữ liệu vừa thay đổi. Vui lòng mở lại bản xem trước.");
         if (c.getElectricity()==null || c.getWater()==null) throw error("Cần nhập đủ số điện và nước trước khi chốt.");
         if (c.isBaseline()) {
@@ -240,6 +277,8 @@ public class UtilityCycleService {
         return c;
     }
     public record Estimate(BigDecimal electricityPrice,BigDecimal waterPrice,BigDecimal electricityAmount,BigDecimal waterAmount) {}
+    // Tính bản ước lượng từ chỉ số đầu/cuối và đơn giá đã gắn với kỳ.
+    // Nếu kỳ chưa có giá thì tra lịch sử tại đầu kỳ; chưa đủ số thì không cho xem ước lượng.
     @Transactional(readOnly=true)
     public Estimate estimate(Long actor,Long id) {
         var c=get(actor,id);
@@ -248,6 +287,8 @@ public class UtilityCycleService {
         var wp=c.getWaterPrice()!=null?c.getWaterPrice():price(UtilityType.WATER,c.getPeriodStart());
         return new Estimate(ep,wp,c.getElectricity().subtract(c.getPreviousElectricity()).multiply(ep),c.getWater().subtract(c.getPreviousWater()).multiply(wp));
     }
+    // Lọc người nhận theo quyền xem kỳ; hóa đơn mới còn bao gồm người đang ở phòng có hợp đồng ACTIVE.
+    // Lưu thông báo trong giao dịch và phát sự kiện để gửi Telegram sau commit.
     private void notifyMembers(UtilityCycle c,NotificationType type,String title,String message,String reference,Long id) {
         for(var member:users.findByRoleWithRoom(Role.MEMBER)) {
             boolean currentResident=type==NotificationType.INVOICE_CREATED
@@ -260,14 +301,19 @@ public class UtilityCycleService {
     }
     @Transactional(readOnly=true)
     public Optional<Long> invoiceId(Long id) { return invoices.findByUtilityCycleId(id).map(Invoice::getId); }
+    // Tra đúng đơn giá có hiệu lực tại đầu kỳ; thiếu lịch sử giá thì báo lỗi.
+    // Không lấy giá hiện tại để tính ngược một kỳ cũ chưa có bằng chứng đơn giá.
     private BigDecimal price(UtilityType type,LocalDate start) {
         return prices.at(type,start).orElseThrow(() -> error("Chưa có giá "+type.getDisplayName()+" tại đầu kỳ. Cần kiểm tra lịch sử đơn giá, không tự dùng giá hiện tại để tính ngược.")).getUnitPrice();
     }
+    // Dựng hóa đơn chưa lưu từ kỳ đã chốt, đồng thời chặn trùng hóa đơn kỳ và hóa đơn tháng cũ.
+    // Tổng tiền lấy từ các khoản đã chốt; kỳ trả phòng ghi thêm ngày bàn giao và ghi chú.
     public Invoice preview(Long actor,Long id) {
         landlord(actor); var c=get(actor,id);
         if (c.isBaseline() || !c.isFinalized()) throw error("Cần chốt đủ điện nước của kỳ trước khi lập hóa đơn.");
         if (invoices.existsByUtilityCycleId(id)) throw error("Kỳ này đã có hóa đơn.");
         Contract contract=c.getContract();
+        // Kiểm tra giao điểm với hóa đơn tháng cũ của cùng hợp đồng để tránh thu hai lần cho một kỳ.
         var old=invoices.findByRoomIdAndBillingMonthAndBillingYear(contract.getRoom().getId(),c.getPlannedEnd().getMonthValue(),c.getPlannedEnd().getYear());
         if(old.filter(i -> i.getContract()!=null && i.getContract().getId().equals(contract.getId())).isPresent())
             throw error("Đã có hóa đơn tháng cũ cho hợp đồng và kỳ thanh toán này. Vui lòng kiểm tra mốc chuyển đổi để tránh tính trùng.");
@@ -281,6 +327,8 @@ public class UtilityCycleService {
         }
         return result;
     }
+    // Kiểm tra phiên bản lần cuối, lưu hóa đơn, ghi nhật ký và tạo thông báo trong cùng giao dịch.
+    // Nếu là hóa đơn trả phòng, tiếp tục kiểm tra điều kiện tất toán của toàn hợp đồng.
     public Invoice publish(Long actor,Long id,Long version) {
         landlord(actor); var c=get(actor,id);
         if (!Objects.equals(c.getVersion(),version)) throw error("Chỉ số vừa thay đổi. Vui lòng xem lại hóa đơn nháp.");

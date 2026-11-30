@@ -68,9 +68,9 @@ class AdminRoleSynchronizationTest {
         assertEquals(Role.LANDLORD, users.findById(landlord.getId()).orElseThrow().getRole());
         assertEquals(UserConversationState.Step.NONE, states.getState(OLD_ID).getStep());
         assertEquals(UserConversationState.Step.NONE, states.getState(NEW_ID).getStep());
-        assertTrue(logs.findByTelegramIdOrderByCreatedAtDesc(OLD_ID).stream()
+        assertTrue(logs.findByTelegramIdOrderByCreatedAtDescIdDesc(OLD_ID).stream()
                 .anyMatch(log -> log.getAction().equals(AuditAction.CONFIG_REVOKE_ADMIN)));
-        assertTrue(logs.findByTelegramIdOrderByCreatedAtDesc(NEW_ID).stream()
+        assertTrue(logs.findByTelegramIdOrderByCreatedAtDescIdDesc(NEW_ID).stream()
                 .anyMatch(log -> log.getAction().equals(AuditAction.CONFIG_GRANT_ADMIN)));
         long count = logs.count();
         userService.synchronizeConfiguredAdmin();

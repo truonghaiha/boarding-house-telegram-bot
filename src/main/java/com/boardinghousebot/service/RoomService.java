@@ -22,6 +22,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Quản lý thông tin phòng, sức chứa và các thao tác cư trú dùng chung cho mọi LANDLORD.
+ */
 @Service
 public class RoomService {
 
@@ -59,6 +62,8 @@ public class RoomService {
         this.contractRepository = contractRepository;
     }
 
+    // Kiểm tra dữ liệu đầu vào và tạo thông tin phòng mới qua nghiệp vụ quản lý phòng.
+    // Biến thể có diện tích và tiền cọc kiểm tra bổ sung trước khi lưu hai thông tin này.
     @Transactional
     public Room createRoom(Long landlordTelegramId, String roomNumber, BigDecimal monthlyRent, Integer maxOccupants, String description) {
         User landlord = userRepository.findByTelegramId(landlordTelegramId)
@@ -81,6 +86,8 @@ public class RoomService {
         return savedRoom;
     }
 
+    // Kiểm tra LANDLORD, mã phòng và sức chứa trước khi cập nhật thông tin niêm yết.
+    // Không sửa các khoản tiền đã thỏa thuận trong hợp đồng chỉ vì thông tin phòng thay đổi.
     @Transactional
     public Room updateRoom(Long landlordTelegramId, Long roomId, String newRoomNumber, BigDecimal newMonthlyRent, Integer newMaxOccupants, String newDescription) {
         User landlord = userRepository.findByTelegramId(landlordTelegramId)
@@ -113,6 +120,8 @@ public class RoomService {
         return updatedRoom;
     }
 
+    // Kiểm tra dữ liệu đầu vào và tạo thông tin phòng mới qua nghiệp vụ quản lý phòng.
+    // Biến thể có diện tích và tiền cọc kiểm tra bổ sung trước khi lưu hai thông tin này.
     @Transactional
     public Room createRoom(Long landlordTelegramId, String roomNumber, BigDecimal monthlyRent,
                            Integer maxOccupants, String description, BigDecimal area, BigDecimal deposit) {
@@ -155,6 +164,8 @@ public class RoomService {
         return updateRoom(landlordTelegramId, roomId, room.getRoomNumber(), room.getMonthlyRent(), room.getMaxOccupants(), description);
     }
 
+    // Chỉ cho xóa phòng khi các điều kiện cư trú và hợp đồng cho phép.
+    // Kiểm tra được thực hiện tại service để cả nút Telegram và lối gọi khác dùng cùng nghiệp vụ.
     @Transactional
     public void deleteRoom(Long landlordTelegramId, Long roomId) {
         User landlord = userRepository.findByTelegramId(landlordTelegramId)
@@ -195,6 +206,8 @@ public class RoomService {
         return roomRepository.findAll();
     }
 
+    // Tính phòng còn chỗ từ số người đang được xếp và sức chứa hiện tại.
+    // Phòng đã có người vẫn nằm trong kết quả nếu còn chỗ, không chỉ dựa vào trạng thái AVAILABLE.
     @Transactional(readOnly = true)
     public List<Room> getAvailableRooms() {
         return roomRepository.findAll().stream()
@@ -218,6 +231,8 @@ public class RoomService {
                 com.boardinghousebot.util.PhoneNumberUtil.normalizeRequired(phoneNumber));
     }
 
+    // Kiểm tra LANDLORD, người thuê là MEMBER chưa có phòng và phòng đích còn chỗ.
+    // Mở lịch sử cư trú cùng lúc gán phòng, cập nhật trạng thái phòng, ghi nhật ký và phát sự kiện.
     private User assignMember(Long landlordTelegramId, Long targetTelegramId, Long roomId, String phoneNumber) {
         User landlord = userRepository.findByTelegramId(landlordTelegramId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy người dùng."));
@@ -260,6 +275,8 @@ public class RoomService {
         return savedUser;
     }
 
+    // Kiểm tra phòng hiện tại và chặn đưa người đứng tên hợp đồng ACTIVE ra khỏi phòng.
+    // Đóng khoảng cư trú, bỏ liên kết phòng và cập nhật trạng thái phòng trong cùng giao dịch.
     @Transactional
     public User removeMemberFromRoom(Long landlordTelegramId, Long targetTelegramId) {
         return removeMemberFromRoom(landlordTelegramId, targetTelegramId, null);
@@ -270,6 +287,8 @@ public class RoomService {
         return contractRepository.findActiveContractByMemberTelegramId(telegramId).map(Contract::getId);
     }
 
+    // Kiểm tra phòng hiện tại và chặn đưa người đứng tên hợp đồng ACTIVE ra khỏi phòng.
+    // Đóng khoảng cư trú, bỏ liên kết phòng và cập nhật trạng thái phòng trong cùng giao dịch.
     @Transactional
     public User removeMemberFromRoom(Long landlordTelegramId, Long targetTelegramId, Long expectedRoomId) {
         User landlord = userRepository.findByTelegramId(landlordTelegramId)
@@ -308,6 +327,8 @@ public class RoomService {
         return savedUser;
     }
 
+    // Kiểm tra phòng đích còn chỗ; nếu người thuê đứng tên hợp đồng ACTIVE thì kết thúc hợp đồng cũ và tạo hợp đồng mới.
+    // Đóng cư trú cũ, mở cư trú mới cùng thời điểm; bảo toàn hợp đồng cũ và tiền cọc đã ghi nhận.
     @Transactional
     public User moveMemberToRoom(Long landlordTelegramId, Long targetTelegramId, Long targetRoomId) {
         User landlord = userRepository.findByTelegramId(landlordTelegramId)
@@ -367,6 +388,7 @@ public class RoomService {
         }
 
         // Update targetUser's room
+        // Cùng một mốc đóng phòng cũ và mở phòng mới giúp giữ lịch sử liên tục khi chuyển.
         java.time.LocalDateTime movedAt = java.time.LocalDateTime.now();
         roomStayService.leave(targetUser, movedAt);
         roomStayService.enter(targetUser, targetRoom, movedAt);
@@ -416,11 +438,15 @@ public class RoomService {
         return roomStayService.getCurrentRoom(memberTelegramId);
     }
 
+    // Đếm số tài khoản đang liên kết với phòng từ repository.
+    // Kết quả là căn cứ tính còn chỗ hoặc đầy phòng, không suy ngược từ trạng thái phòng.
     public int getCurrentOccupantCount(Long roomId) {
         if (roomId == null) return 0;
         return (int) userRepository.countByRoomId(roomId);
     }
 
+    // Đếm số tài khoản đang liên kết với phòng từ repository.
+    // Kết quả là căn cứ tính còn chỗ hoặc đầy phòng, không suy ngược từ trạng thái phòng.
     public int getCurrentOccupantCount(Room room) {
         if (room == null || room.getId() == null) return 0;
         return getCurrentOccupantCount(room.getId());

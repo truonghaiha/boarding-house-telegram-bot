@@ -32,6 +32,8 @@ public class RoomStay {
     public LocalDateTime getLeftAt() { return leftAt; }
     public void leave(LocalDateTime time) { leftAt = time.isBefore(joinedAt) ? joinedAt : time; }
 
+    // Xét tháng theo khoảng từ đầu tháng đến đầu tháng sau và đối chiếu khoảng cư trú.
+    // Bản ghi còn phải được tạo từ lúc vào ở; không tự mở quyền cho dữ liệu có trước khi người đó đến.
     public boolean covers(int month, int year, LocalDateTime createdAt) {
         YearMonth period = YearMonth.of(year, month);
         LocalDateTime start = period.atDay(1).atStartOfDay();

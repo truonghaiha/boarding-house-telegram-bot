@@ -33,6 +33,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+/**
+ * Điều phối giao diện hợp đồng và các bước nhập liệu; giao việc kiểm tra nghiệp vụ và lưu cho service.
+ */
 @Component
 public class ContractCommandHandler implements CommandHandler {
 
@@ -57,6 +60,8 @@ public class ContractCommandHandler implements CommandHandler {
         return "/contract";
     }
 
+    // Kiểm tra quyền hiện tại rồi phân luồng callback, bước nhập đang mở và lệnh hợp đồng.
+    // Các thao tác xác nhận cuối cùng vẫn gọi service để kiểm tra điều kiện nghiệp vụ tại thời điểm lưu.
     @Override
     public void handle(Update update, User user, BotMessageSender messageSender) {
         String action = update.hasMessage() ? update.getMessage().getText() : update.getCallbackQuery().getData();
@@ -160,6 +165,8 @@ public class ContractCommandHandler implements CommandHandler {
         messageSender.sendMessageWithKeyboard(chatId, "📄 QUẢN LÝ HỢP ĐỒNG\n\nVui lòng chọn thao tác bên dưới:", TelegramKeyboardUtil.getLandlordContractManagementMenu());
     }
 
+    // Mở luồng chọn phòng và người đứng tên trước khi nhập các điều khoản hợp đồng.
+    // Các lựa chọn tạm được giữ trong UserConversationState, chưa tạo hợp đồng tại bước chọn.
     private void startCreateContractFlow(Long chatId, User user, UserConversationState state, BotMessageSender messageSender) {
         if (user.getRole() != Role.LANDLORD) {
             messageSender.sendNotice(chatId, "❌ Bạn không có quyền thực hiện chức năng này.");
@@ -256,6 +263,8 @@ public class ContractCommandHandler implements CommandHandler {
                 + "\n\nNhập ngày bắt đầu hợp đồng (định dạng dd/MM/yyyy, ví dụ: 20/09/2026):");
     }
 
+    // Xử lý đúng trường dữ liệu theo Step, kiểm tra ngày và số tiền rồi chuyển sang bước kế tiếp.
+    // Bước xác nhận chỉ nhận thao tác từ nút, tránh văn bản tự do vô tình tạo hoặc sửa hợp đồng.
     private void handleConversationStep(Long chatId, User user, String input, UserConversationState state, BotMessageSender messageSender) {
         log.debug("CONTRACT STATE ROUTING: telegramId={}, step={}, input={}", user.getTelegramId(), state.getStep(), input);
         switch (state.getStep()) {
@@ -389,6 +398,8 @@ public class ContractCommandHandler implements CommandHandler {
                 .orElse(null);
     }
 
+    // Đọc giá thuê hoặc tiền cọc niêm yết của phòng và lưu mức đã hiển thị trong trạng thái.
+    // Cho phép chọn mức này hoặc nhập thỏa thuận riêng; phòng thiếu thông tin thì yêu cầu nhập tay.
     private void showPricePrompt(Long chatId, UserConversationState state, boolean rent, BotMessageSender sender) {
         Room room = selectedPriceRoom(state);
         BigDecimal amount = room == null ? null : rent ? room.getMonthlyRent() : room.getRequiredDeposit();
@@ -416,6 +427,8 @@ public class ContractCommandHandler implements CommandHandler {
         sender.sendPrompt(chatId, text, new InlineKeyboardMarkup(rows));
     }
 
+    // Đối chiếu đúng bước, đúng phòng và giá hiện tại với giá đã hiển thị trên nút.
+    // Nếu nút đã cũ hoặc giá vừa đổi thì yêu cầu xem và chọn lại trước khi chuyển bước nhập.
     private void handleListedPrice(Long chatId, User user, String action, UserConversationState state, BotMessageSender sender) {
         boolean rent = action.startsWith("CONTRACT_USE_RENT_");
         var expected = rent ? UserConversationState.Step.CREATE_CONTRACT_RENT : UserConversationState.Step.CREATE_CONTRACT_DEPOSIT;
@@ -440,6 +453,8 @@ public class ContractCommandHandler implements CommandHandler {
         handleConversationStep(chatId, user, price.toPlainString(), state, sender);
     }
 
+    // Tổng hợp người đứng tên, phòng, thời hạn, tiền thuê và tiền cọc để người dùng kiểm tra.
+    // Chỉ hiển thị bản xem trước; hợp đồng chưa được lưu cho đến khi xác nhận.
     private void showContractCreatePreview(Long chatId, UserConversationState state, BotMessageSender messageSender) {
         Long memberTelegramId = state.getTargetUserTelegramId();
         User member = userService.findByTelegramIdWithRoom(memberTelegramId).orElseThrow();
@@ -505,6 +520,8 @@ public class ContractCommandHandler implements CommandHandler {
         messageSender.sendMessageWithKeyboard(chatId, preview, TelegramKeyboardUtil.getConfirmKeyboard("CONFIRM_UPDATE_CONTRACT", "CANCEL_UPDATE_CONTRACT"));
     }
 
+    // Lấy dữ liệu đã nhập để gọi service tạo hợp đồng, kèm phòng được chọn làm điều kiện đối chiếu.
+    // Khi hoàn tất, xử lý trạng thái hội thoại và gửi kết quả qua bộ gửi tin của phiên hiện tại.
     private void executeCreateContract(Long chatId, User user, UserConversationState state, BotMessageSender messageSender) {
         if (state.getStep() != UserConversationState.Step.CREATE_CONTRACT_CONFIRM || state.getTargetRoomId() == null) {
             messageSender.sendNotice(chatId, "❌ Vui lòng tạo hợp đồng theo các bước chọn phòng và người đứng tên trước khi xác nhận.");
@@ -540,6 +557,8 @@ public class ContractCommandHandler implements CommandHandler {
         messageSender.sendPrompt(chatId, "✏️ SỬA HỢP ĐỒNG #" + contractId + "\n\nNhập ngày bắt đầu mới (dd/MM/yyyy):");
     }
 
+    // Chuyển các giá trị đã xác nhận sang service cập nhật hợp đồng.
+    // Điều kiện hợp đồng và lịch điện nước được service kiểm tra lại trước khi lưu.
     private void executeUpdateContract(Long chatId, User user, UserConversationState state, BotMessageSender messageSender) {
         try {
             Long contractId = (Long) state.getData().get("contractId");
@@ -558,6 +577,8 @@ public class ContractCommandHandler implements CommandHandler {
         }
     }
 
+    // Hiển thị hậu quả của việc kết thúc hợp đồng và yêu cầu xác nhận rõ ràng.
+    // Bước mở màn hình này chưa thay đổi hợp đồng hoặc đưa người thuê ra khỏi phòng.
     private void promptEndContractConfirmation(Long chatId, User user, Long contractId, BotMessageSender messageSender) {
         Contract contract = contractService.getContractById(contractId);
         String text = String.format("""
@@ -590,6 +611,8 @@ public class ContractCommandHandler implements CommandHandler {
         }
     }
 
+    // Lấy danh sách theo nhóm hợp đồng và tạo nút chi tiết cho từng bản ghi.
+    // Các nhóm dùng chung nội dung hiển thị để Quay lại có thể khôi phục đúng danh sách nguồn.
     private void listContracts(Long chatId, User user, BotMessageSender messageSender, String filter) {
         List<Contract> contracts = switch (filter) {
             case "ACTIVE" -> contractService.getActiveContracts();
@@ -622,6 +645,8 @@ public class ContractCommandHandler implements CommandHandler {
         messageSender.sendMessageWithKeyboard(chatId, sb.toString().trim(), TelegramKeyboardUtil.getContractListKeyboard(contracts));
     }
 
+    // Đọc hợp đồng qua lối kiểm tra quyền của người xem trước khi dựng nội dung chi tiết.
+    // Người ở cùng phòng không được dùng ID hợp đồng để xem điều khoản của người đứng tên khác.
     private void showContractDetail(Long chatId, User user, Long contractId, BotMessageSender messageSender) {
         Contract c = contractService.getContractForUser(user, contractId);
         if (user.getRole() == Role.MEMBER) {

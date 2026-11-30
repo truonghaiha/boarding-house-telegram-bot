@@ -10,6 +10,9 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Truy vấn hóa đơn theo phòng, người đứng tên, kỳ, hạn thanh toán và liên kết kỳ điện nước.
+ */
 @Repository
 public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     Optional<Invoice> findByUtilityCycleId(Long cycleId);

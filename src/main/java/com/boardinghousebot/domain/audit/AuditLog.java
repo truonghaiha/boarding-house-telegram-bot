@@ -3,6 +3,9 @@ package com.boardinghousebot.domain.audit;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+/**
+ * Bản ghi nhật ký gồm tài khoản thực hiện, hành động, mô tả và thời điểm phát sinh.
+ */
 @Entity
 @Table(name = "audit_logs")
 public class AuditLog {

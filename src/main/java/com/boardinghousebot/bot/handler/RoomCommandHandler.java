@@ -26,6 +26,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Điều phối menu phòng, danh sách theo tầng và các bước tạo hoặc chỉnh sửa thông tin phòng.
+ */
 @Component
 public class RoomCommandHandler implements CommandHandler {
 
@@ -44,6 +47,8 @@ public class RoomCommandHandler implements CommandHandler {
         return "/room";
     }
 
+    // Kiểm tra quyền và bước nhập hiện tại trước khi định tuyến thao tác phòng.
+    // Callback từ menu cũ vẫn đi qua luồng kiểm tra này trước khi xem hoặc thay đổi dữ liệu.
     @Override
     public void handle(Update update, User user, BotMessageSender messageSender) {
         String action = update.hasMessage() ? update.getMessage().getText() : update.getCallbackQuery().getData();
@@ -199,6 +204,8 @@ public class RoomCommandHandler implements CommandHandler {
         showRoomManagement(chatId, messageSender);
     }
 
+    // Giữ trường đang sửa và giá trị mới trong trạng thái hội thoại để hiển thị bước xác nhận.
+    // Chỉ khi xác nhận mới chuyển thay đổi sang RoomService, các nút hủy thoát luồng nhập.
     private void handleRoomEdit(Long chatId, User user, String action, UserConversationState state, BotMessageSender sender) {
         if ("/cancel".equalsIgnoreCase(action) || "❌ Hủy".equals(action)) {
             Long roomId = state.getTargetRoomId();
@@ -296,6 +303,8 @@ public class RoomCommandHandler implements CommandHandler {
         }
     }
 
+    // Đọc thông tin phòng và số người hiện tại để tổng hợp menu quản lý.
+    // Số còn chỗ và đã đầy dựa vào sức chứa thực tế thay vì chỉ nhìn trạng thái phòng.
     private void showRoomManagement(Long chatId, BotMessageSender sender) {
         List<Room> rooms = roomService.getAllRooms();
         Map<Long, Integer> occupants = roomOccupants(rooms);
@@ -331,6 +340,8 @@ public class RoomCommandHandler implements CommandHandler {
         if (!List.of("ALL", "AVAILABLE", "FULL").contains(filter)) throw new NumberFormatException();
     }
 
+    // Khởi tạo chuỗi bước nhập mã phòng, giá, sức chứa và thông tin bổ sung.
+    // Dữ liệu tạm chưa trở thành phòng trong database cho đến bước xác nhận tạo.
     private void startRoomCreation(Long chatId, User user, BotMessageSender messageSender) {
         if (user.getRole() != Role.LANDLORD) {
             messageSender.sendNotice(chatId, "Bạn không có quyền thực hiện chức năng này.");
@@ -343,6 +354,8 @@ public class RoomCommandHandler implements CommandHandler {
                 "➕ THÊM PHÒNG MỚI\n\nBước 1/6: Nhập số phòng (Ví dụ: `101`, `102`):");
     }
 
+    // Kiểm tra và lưu từng trường tạm theo Step của luồng thêm phòng.
+    // Mô tả có thể bỏ qua; các trường bắt buộc vẫn phải hợp lệ trước khi hiện xác nhận.
     private void handleConversationStep(Long chatId, String input, User user, UserConversationState state,
             BotMessageSender messageSender) {
         Long telegramId = user.getTelegramId();
@@ -426,6 +439,8 @@ public class RoomCommandHandler implements CommandHandler {
         }
     }
 
+    // Đọc dữ liệu đã nhập và gọi service tạo phòng sau khi người dùng xác nhận.
+    // Service tiếp tục kiểm tra các điều kiện chung như mã phòng trùng và giới hạn số tiền.
     private void confirmRoomCreation(Long chatId, User user, BotMessageSender messageSender) {
         UserConversationState state = stateService.getState(user.getTelegramId());
         if (state.getStep() != Step.CREATE_ROOM_CONFIRM) {
@@ -483,6 +498,8 @@ public class RoomCommandHandler implements CommandHandler {
                 TelegramKeyboardUtil.getRoomListKeyboard(rooms));
     }
 
+    // Suy nhóm tầng từ mã phòng, tính tổng số phòng và số còn chỗ trong từng nhóm.
+    // Nhóm không xác định tầng vẫn có thể truy cập; danh sách được phân trang khi cần.
     private void showFloors(Long chatId, Integer messageId, int requestedPage, BotMessageSender sender) {
         Map<String, List<Room>> floors = RoomFloorUtil.groupRooms(roomService.getAllRooms());
         List<String> keys = new ArrayList<>(floors.keySet());
@@ -505,6 +522,8 @@ public class RoomCommandHandler implements CommandHandler {
                 TelegramKeyboardUtil.getFloorListKeyboard(visibleFloors, page, totalPages));
     }
 
+    // Lọc phòng trong tầng đã chọn theo tất cả, còn chỗ hoặc đã đầy rồi phân trang.
+    // Callback giữ tầng và bộ lọc để mở chi tiết rồi quay về đúng ngữ cảnh.
     private void showFloorRooms(Long chatId, Integer messageId, String floor, int requestedPage, String filter, BotMessageSender sender) {
         Map<String, List<Room>> floors = RoomFloorUtil.groupRooms(roomService.getAllRooms());
         // A floor may have disappeared since the keyboard was sent (e.g. its last room was deleted).
@@ -641,6 +660,8 @@ public class RoomCommandHandler implements CommandHandler {
         else messageSender.sendOrEditMessageWithKeyboard(chatId, messageId, detailText, keyboard);
     }
 
+    // Điều phối chọn người thuê và xác nhận đưa ra khỏi đúng phòng nguồn.
+    // Trước khi ghi, service kiểm tra lại phòng hiện tại và hợp đồng để tránh áp dụng nút cũ sai người.
     private void handleRoomTenantRemoval(Long chatId, User landlord, String action,
                                          UserConversationState state, BotMessageSender sender) {
         if (action.startsWith("ROOM_REMOVE_TENANTS_")) {
@@ -740,6 +761,8 @@ public class RoomCommandHandler implements CommandHandler {
         }
     }
 
+    // Hiển thị phòng và người ở cùng trong phạm vi tài khoản MEMBER đang thuê.
+    // Các mức niêm yết và đơn giá chung được trình bày cùng thông tin phòng.
     private void showMemberRoom(Long chatId, User user, BotMessageSender messageSender) {
         Optional<Room> roomOpt = roomService.getMemberRoom(user.getTelegramId());
 
@@ -793,6 +816,8 @@ public class RoomCommandHandler implements CommandHandler {
                 + "\n💧 Giá nước: " + roomService.utilityPriceDisplay(com.boardinghousebot.domain.meter.UtilityType.WATER);
     }
 
+    // Liệt kê công khai các phòng còn chỗ với số người hiện tại và sức chứa.
+    // Phân trang chỉ thay đổi phần dữ liệu hiển thị, không tạo hoặc sửa dữ liệu phòng.
     private void showAvailableRooms(Long chatId, int requestedPage, BotMessageSender sender) {
         List<Room> rooms = roomService.getAvailableRooms().stream()
                 .sorted(java.util.Comparator.comparing(Room::getRoomNumber)).toList();

@@ -8,6 +8,8 @@ public final class TelegramUpdateUtil {
     private TelegramUpdateUtil() {
     }
 
+    // Lấy chat từ tin nhắn thường hoặc tin nhắn chứa nút callback.
+    // Trả null khi update không có nguồn chat phù hợp để tầng gọi bỏ qua an toàn.
     public static Long extractChatId(Update update) {
         if (update.hasMessage()) return update.getMessage().getChatId();
         if (update.hasCallbackQuery() && update.getCallbackQuery().getMessage() != null) {
@@ -16,6 +18,8 @@ public final class TelegramUpdateUtil {
         return null;
     }
 
+    // Ưu tiên text của tin nhắn nhập tay, còn callback lấy data gắn trên nút.
+    // Nhờ cùng kiểu kết quả, handler có thể dùng chung đường định tuyến lệnh và thao tác nút.
     public static String extractText(Update update) {
         if (update.hasMessage() && update.getMessage().hasText()) {
             return update.getMessage().getText();

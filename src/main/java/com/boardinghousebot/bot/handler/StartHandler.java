@@ -15,6 +15,9 @@ import com.boardinghousebot.util.TelegramKeyboardUtil;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.meta.api.objects.Update;
 
+/**
+ * Hiển thị menu theo vai trò và trạng thái cư trú đã được xác nhận của MEMBER.
+ */
 @Component
 public class StartHandler implements CommandHandler {
 
@@ -33,6 +36,8 @@ public class StartHandler implements CommandHandler {
         return "/start";
     }
 
+    // Mở menu đúng vai trò; MEMBER được kiểm tra trạng thái cư trú để chọn bộ chức năng phù hợp.
+    // Không tự coi liên kết phòng đơn lẻ là đủ bằng chứng cho một tình trạng thuê hợp lệ.
     @Override
     public void handle(Update update, User user, BotMessageSender messageSender) {
         if (user.getRole() == Role.MEMBER) {
@@ -61,6 +66,8 @@ public class StartHandler implements CommandHandler {
         messageSender.sendMessageWithKeyboard(chatId, welcomeMsg.toString(), TelegramKeyboardUtil.getRoleMenu(user.getRole()));
     }
 
+    // Đọc trạng thái hiện tại từ RoomStayService và dựng menu người đang thuê hoặc chưa thuê.
+    // Khi lỗi dữ liệu xảy ra, hiển thị lỗi kiểm tra thay vì suy đoán MEMBER chưa có phòng.
     public void showMemberMenu(Update update, User user, BotMessageSender sender, boolean welcome) {
         try {
             CurrentResidence residence = roomStayService.getCurrentResidence(user.getTelegramId());
@@ -96,6 +103,8 @@ public class StartHandler implements CommandHandler {
         }
     }
 
+    // Hiển thị thông tin tài khoản và trạng thái cư trú hiện tại của chính MEMBER.
+    // Trạng thái được đọc lại để không phụ thuộc kết quả từ menu đã mở trước đó.
     public void showMemberAccount(Update update, User user, BotMessageSender sender) {
         try {
             CurrentResidence residence = roomStayService.getCurrentResidence(user.getTelegramId());
@@ -111,6 +120,8 @@ public class StartHandler implements CommandHandler {
         }
     }
 
+    // Hiển thị đầu mối liên hệ công khai được cấu hình cho nhà trọ.
+    // Không suy ra thông tin liên hệ từ danh sách các tài khoản LANDLORD.
     public void showMemberContact(Update update, User user, BotMessageSender sender) {
         try {
             CurrentResidence residence = roomStayService.getCurrentResidence(user.getTelegramId());

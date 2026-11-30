@@ -16,6 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Quản lý hộp thư cá nhân, quyền đọc thông báo và điều kiện lưu hộp thư của người thuê.
+ */
 @Service
 public class NotificationService {
 
@@ -31,11 +34,15 @@ public class NotificationService {
         this.contractRepository = contractRepository;
     }
 
+    // Tạo thông báo cho người nhận; biến thể có tham chiếu liên kết đến bản ghi nghiệp vụ.
+    // MEMBER không có hợp đồng ACTIVE của phòng sẽ không lưu hộp thư, việc gửi Telegram vẫn được xử lý riêng.
     @Transactional
     public Notification createNotification(Long recipientTelegramId, NotificationType type, String title, String message) {
         return createNotification(recipientTelegramId, type, title, message, null, null);
     }
 
+    // Tạo thông báo cho người nhận; biến thể có tham chiếu liên kết đến bản ghi nghiệp vụ.
+    // MEMBER không có hợp đồng ACTIVE của phòng sẽ không lưu hộp thư, việc gửi Telegram vẫn được xử lý riêng.
     @Transactional
     public Notification createNotification(Long recipientTelegramId, NotificationType type, String title, String message, String referenceType, Long referenceId) {
         User recipient = userRepository.findByTelegramId(recipientTelegramId)
@@ -53,11 +60,15 @@ public class NotificationService {
         notificationRepository.deleteByRecipientTelegramId(telegramId);
     }
 
+    // ADMIN và LANDLORD có thể lưu hộp thư; MEMBER cần phòng đang có hợp đồng ACTIVE.
+    // Người ở cùng cũng thỏa điều kiện theo hợp đồng của phòng, không bắt buộc đứng tên.
     private boolean canStoreNotifications(User recipient) {
         return recipient.getRole() != Role.MEMBER || recipient.getRoom() != null
                 && contractRepository.existsByRoomIdAndStatus(recipient.getRoom().getId(), ContractStatus.ACTIVE);
     }
 
+    // Dọn hộp thư của MEMBER không còn đủ điều kiện khi ứng dụng đã khởi động xong.
+    // Việc dọn không thay đổi hợp đồng, hóa đơn hoặc các bản ghi lịch sử cư trú.
     @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
     @Transactional
     public void clearInactiveTenantNotifications() {
@@ -81,6 +92,8 @@ public class NotificationService {
         return notificationRepository.findByRecipientTelegramIdAndIsReadTrueOrderByCreatedAtDesc(telegramId);
     }
 
+    // Đọc thông báo và đối chiếu Telegram ID của người nhận trước khi trả kết quả.
+    // Dùng chung cho xem chi tiết và đánh dấu đọc để ngăn truy cập bằng ID của tài khoản khác.
     @Transactional(readOnly = true)
     public Notification getNotificationForUser(Long notificationId, Long telegramId) {
         Notification notification = notificationRepository.findById(notificationId)
@@ -95,6 +108,8 @@ public class NotificationService {
         return notificationRepository.countByRecipientTelegramIdAndIsReadFalse(telegramId);
     }
 
+    // Chỉ đánh dấu sau thao tác xác nhận đã đọc của đúng chủ hộp thư.
+    // Mở màn hình chi tiết đơn thuần không gọi thao tác cập nhật này.
     @Transactional
     public void markAsRead(Long notificationId, Long telegramId) {
         Notification notification = getNotificationForUser(notificationId, telegramId);
@@ -102,6 +117,8 @@ public class NotificationService {
         notificationRepository.save(notification);
     }
 
+    // Chỉ lấy các thông báo chưa đọc của Telegram ID hiện tại rồi cập nhật trạng thái.
+    // Không thay đổi hộp thư của tài khoản khác dù dữ liệu điều hướng đến từ menu cũ.
     @Transactional
     public void markAllAsRead(Long telegramId) {
         List<Notification> unreadList = notificationRepository.findByRecipientTelegramIdAndIsReadFalseOrderByCreatedAtDesc(telegramId);
@@ -116,6 +133,8 @@ public class NotificationService {
         return notificationRepository.existsByReferenceTypeAndReferenceIdAndType(referenceType, referenceId, type);
     }
 
+    // Kiểm tra trùng theo người nhận, loại thông báo và tham chiếu nghiệp vụ.
+    // Phạm vi theo từng người giúp một người đã nhận không ngăn gửi cho những người nhận còn lại.
     @Transactional(readOnly = true)
     public boolean hasNotificationBeenSentToUser(Long recipientTelegramId, String referenceType, Long referenceId, NotificationType type) {
         return notificationRepository.existsByRecipientTelegramIdAndReferenceTypeAndReferenceIdAndType(recipientTelegramId, referenceType, referenceId, type);

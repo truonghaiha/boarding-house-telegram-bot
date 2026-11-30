@@ -7,6 +7,9 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Thông tin niêm yết của phòng và sức chứa; tiền thuê, tiền cọc thỏa thuận được lưu riêng trong hợp đồng.
+ */
 @Entity
 @Table(name = "rooms")
 public class Room {
@@ -148,18 +151,26 @@ public class Room {
         this.tenants = tenants;
     }
 
+    // So sánh trực tiếp số người hiện tại với maxOccupants để xác định phòng đã đầy.
+    // Trạng thái OCCUPIED không tự có nghĩa đã hết chỗ vì phòng có thể cho nhiều người ở.
     public boolean isFull(int currentOccupants) {
         return currentOccupants >= maxOccupants;
     }
 
+    // So sánh trực tiếp số người hiện tại với maxOccupants để xác định phòng đã đầy.
+    // Trạng thái OCCUPIED không tự có nghĩa đã hết chỗ vì phòng có thể cho nhiều người ở.
     public boolean isFull(long currentOccupants) {
         return currentOccupants >= maxOccupants;
     }
 
+    // Trả về kết quả số người hiện tại còn nhỏ hơn maxOccupants của phòng.
+    // Phương thức chỉ so sánh số lượng; việc kiểm tra sức chứa hợp lệ nằm ở luồng nghiệp vụ gọi.
     public boolean hasAvailableCapacity(int currentOccupants) {
         return currentOccupants < maxOccupants;
     }
 
+    // Trả về kết quả số người hiện tại còn nhỏ hơn maxOccupants của phòng.
+    // Phương thức chỉ so sánh số lượng; việc kiểm tra sức chứa hợp lệ nằm ở luồng nghiệp vụ gọi.
     public boolean hasAvailableCapacity(long currentOccupants) {
         return currentOccupants < maxOccupants;
     }

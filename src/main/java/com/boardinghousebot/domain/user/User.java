@@ -4,6 +4,9 @@ import com.boardinghousebot.domain.room.Room;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+/**
+ * Tài khoản Telegram với vai trò hiện tại, thông tin liên hệ và liên kết phòng đang được xếp.
+ */
 @Entity
 @Table(name = "users")
 public class User {

@@ -6,8 +6,13 @@ import com.boardinghousebot.exception.BusinessException;
 
 import java.time.LocalDateTime;
 
+/**
+ * Trạng thái đang xử lý chỉ cho phép chuyển sang hoàn thành.
+ */
 public class InProgressState implements MaintenanceState {
 
+    // Chỉ nhận đích RESOLVED cho bản ghi đang IN_PROGRESS.
+    // Ghi thời điểm hoàn thành và ghi chú nếu có, các hướng chuyển khác phát sinh lỗi nghiệp vụ.
     @Override
     public void updateStatus(MaintenanceRequest request, MaintenanceStatus targetStatus, String landlordNote) {
         if (targetStatus == MaintenanceStatus.RESOLVED) {

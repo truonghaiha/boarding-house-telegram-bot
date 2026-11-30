@@ -8,6 +8,9 @@ import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKe
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Tập trung tạo inline keyboard và callback để các handler dùng cùng cấu trúc nút điều hướng.
+ */
 public class TelegramKeyboardUtil {
 
     public static InlineKeyboardMarkup getCancelKeyboard() {
@@ -456,6 +459,8 @@ public class TelegramKeyboardUtil {
                 new InlineKeyboardRow(createButton("🔙 Menu chính", "MAIN_MENU"))));
     }
 
+    // Tạo danh sách nút chi tiết từ dữ liệu bất kỳ thông qua hai hàm dựng nhãn và callback.
+    // Mỗi hàng tối đa hai nút, sau đó ghép các hàng menu điều hướng được truyền vào.
     public static <T> InlineKeyboardMarkup getDetailListKeyboard(List<T> items, java.util.function.Function<T, String> label,
             java.util.function.Function<T, String> callback, InlineKeyboardMarkup menu) {
         List<InlineKeyboardRow> rows = new ArrayList<>();
@@ -467,6 +472,8 @@ public class TelegramKeyboardUtil {
         return new InlineKeyboardMarkup(rows);
     }
 
+    // Chỉ tạo nút Bỏ qua cho Step đã được OptionalInput xác nhận là không bắt buộc.
+    // Callback chứa tên bước để bot phát hiện nút hết hiệu lực hoặc nút của bước khác.
     public static InlineKeyboardMarkup getOptionalInputKeyboard(com.boardinghousebot.state.UserConversationState.Step step) {
         if (com.boardinghousebot.state.OptionalInput.skipValue(step).isEmpty())
             throw new IllegalArgumentException("This input step is required.");

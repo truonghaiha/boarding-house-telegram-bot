@@ -15,6 +15,9 @@ import com.boardinghousebot.repository.ContractRepository;
 import com.boardinghousebot.repository.InvoiceRepository;
 import com.boardinghousebot.state.UserConversationState.Step;
 
+/**
+ * Ghi nhận lịch sử cư trú, xác nhận phòng hiện tại và kiểm tra quyền xem dữ liệu theo thời gian ở.
+ */
 @Service
 public class RoomStayService {
     private final RoomStayRepository repository;
@@ -38,6 +41,8 @@ public class RoomStayService {
     }
 
     /** Assignment opens a stay; ending the room's contract closes its residents' stays. */
+    // Đối chiếu liên kết phòng, khoảng cư trú đang mở và hợp đồng để xác nhận trạng thái thuê.
+    // Người ở cùng không cần hợp đồng đứng tên mình nhưng phải có lịch sử cư trú hợp lệ.
     @Transactional(readOnly = true)
     public CurrentResidence getCurrentResidence(Long telegramId) {
         User member = users.findByTelegramIdWithRoom(telegramId)
@@ -67,6 +72,8 @@ public class RoomStayService {
     }
 
     /** Only read routes survive checkout; the existing services still scope each record. */
+    // Giới hạn các thao tác MEMBER theo tình trạng cư trú hiện tại.
+    // Sau khi rời phòng, chỉ các lối xem lịch sử được cho phép; service tương ứng vẫn kiểm tra từng bản ghi.
     @Transactional(readOnly = true)
     public boolean allowsMemberAction(User user, String command, String action, Step step) {
         if (user.getRole() != Role.MEMBER) return true;
@@ -88,21 +95,29 @@ public class RoomStayService {
         };
     }
 
+    // Mở khoảng cư trú bằng thời điểm do nghiệp vụ gọi truyền vào.
+    // Việc này được gọi cùng giao dịch xếp hoặc chuyển phòng để dữ liệu và quyền xem nhất quán.
     @Transactional
     public void enter(User member, Room room, LocalDateTime time) {
         repository.save(new RoomStay(member, room, time));
     }
+    // Đóng các khoảng cư trú còn mở của người thuê tại thời điểm rời phòng.
+    // Bản ghi được cập nhật thay vì xóa để vẫn dùng được khi tra cứu dữ liệu lịch sử.
     @Transactional
     public void leave(User member, LocalDateTime time) {
         repository.findByMemberTelegramIdAndLeftAtIsNull(member.getTelegramId())
                 .forEach(stay -> stay.leave(time));
     }
+    // Kiểm tra quyền với dữ liệu tháng cũ bằng các khoảng cư trú đã lưu của đúng người và phòng.
+    // RoomStay.covers đồng thời xét khoảng tháng và thời điểm bản ghi được tạo.
     @Transactional(readOnly = true)
     public boolean canReadPeriod(User member, Long roomId, int month, int year, LocalDateTime createdAt) {
         return repository.findByMemberTelegramIdAndRoomId(member.getTelegramId(), roomId).stream()
                 .anyMatch(stay -> stay.covers(month, year, createdAt));
     }
 
+    // Kiểm tra kỳ ngày cụ thể có giao với thời gian ở phòng và bản ghi không có trước lúc vào ở.
+    // Mốc rời phòng là ranh giới kết thúc; không tự suy diễn cư trú ngoài khoảng đã ghi nhận.
     @Transactional(readOnly = true)
     public boolean canReadInterval(User member, Long roomId, java.time.LocalDate start, java.time.LocalDate end, LocalDateTime createdAt) {
         return repository.findByMemberTelegramIdAndRoomId(member.getTelegramId(),roomId).stream().anyMatch(stay ->
@@ -111,6 +126,8 @@ public class RoomStayService {
                 && (createdAt==null || !stay.getJoinedAt().isAfter(createdAt)));
     }
 
+    // Người đứng tên hóa đơn được giữ quyền đọc kể cả khi đã chuyển hoặc rời phòng.
+    // Người ở cùng được xét bằng khoảng ngày của kỳ mới hoặc tháng/năm của dữ liệu cũ.
     @Transactional(readOnly = true)
     public boolean canReadInvoice(User member, com.boardinghousebot.domain.invoice.Invoice invoice) {
         return (invoice.getMember() != null && member.getTelegramId().equals(invoice.getMember().getTelegramId()))

@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+/**
+ * Một mốc đơn giá chung cho cả nhà trọ, gồm loại tiện ích, giá và ngày bắt đầu hiệu lực.
+ */
 @Entity
 @Table(name = "utility_rates")
 public class UtilityRate {

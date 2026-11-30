@@ -1,5 +1,8 @@
 package com.boardinghousebot.domain.audit;
 
+/**
+ * Tập trung các mã hành động dùng khi ghi nhật ký để tránh lặp chuỗi ở nhiều service.
+ */
 public final class AuditAction {
     public static final String LANDLORD_UPDATE_TENANT_CONTACT = "LANDLORD_UPDATE_TENANT_CONTACT";
 

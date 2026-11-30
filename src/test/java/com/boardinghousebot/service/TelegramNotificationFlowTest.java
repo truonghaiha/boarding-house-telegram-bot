@@ -14,6 +14,7 @@ import com.boardinghousebot.observer.MaintenanceStatusChangedEvent;
 import com.boardinghousebot.observer.MemberRoomChangedEvent;
 import com.boardinghousebot.observer.RoleChangedEvent;
 import com.boardinghousebot.repository.*;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,9 @@ class TelegramNotificationFlowTest {
     @Autowired
     private AuditLogRepository auditLogRepository;
 
+    @Autowired
+    private EntityManager entityManager;
+
     @MockBean
     private BotMessageSender botMessageSender;
 
@@ -95,6 +99,32 @@ class TelegramNotificationFlowTest {
 
         room101 = roomService.createRoom(LANDLORD_ID, "101", new BigDecimal("3500000"), 4, "Phòng 101");
         room102 = roomService.createRoom(LANDLORD_ID, "102", new BigDecimal("4000000"), 4, "Phòng 102");
+    }
+
+    @Test
+    @DisplayName("Notification lists show newer entries first when timestamps are equal")
+    void ordersEqualTimestampsByNewestNotification() {
+        notificationRepository.deleteAll();
+        Notification first = notificationService.createNotification(LANDLORD_ID,
+                NotificationType.ROLE_CHANGED, "First", "First message");
+        Notification second = notificationService.createNotification(LANDLORD_ID,
+                NotificationType.ROLE_CHANGED, "Second", "Second message");
+        notificationService.createNotification(ADMIN_ID,
+                NotificationType.ROLE_CHANGED, "Other recipient", "Private message");
+        entityManager.flush();
+        entityManager.createNativeQuery("UPDATE notifications SET created_at = '2026-01-01 00:00:00'")
+                .executeUpdate();
+        entityManager.clear();
+
+        List<Long> expectedIds = List.of(second.getId(), first.getId());
+        assertEquals(expectedIds, notificationService.getNotificationsForUser(LANDLORD_ID).stream()
+                .map(Notification::getId).toList());
+        assertEquals(expectedIds, notificationService.getUnreadNotificationsForUser(LANDLORD_ID).stream()
+                .map(Notification::getId).toList());
+        notificationService.markAllAsRead(LANDLORD_ID);
+        assertEquals(expectedIds, notificationService.getReadNotificationsForUser(LANDLORD_ID).stream()
+                .map(Notification::getId).toList());
+        assertEquals(1, notificationService.getUnreadCount(ADMIN_ID));
     }
 
     @Test

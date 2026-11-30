@@ -20,6 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Kiểm tra quyền báo sự cố, áp dụng quy tắc chuyển trạng thái và phát sự kiện sau khi cập nhật.
+ */
 @Service
 public class MaintenanceService {
 
@@ -46,6 +49,8 @@ public class MaintenanceService {
         this.eventPublisher = eventPublisher;
     }
 
+    // Chỉ MEMBER có phòng được xác nhận mới được tạo sự cố gắn với phòng đó.
+    // Kiểm tra nội dung, lưu yêu cầu, ghi nhật ký và phát sự kiện cho bộ xử lý thông báo.
     @Transactional
     public MaintenanceRequest createMaintenanceRequest(Long memberTelegramId, String title, String description) {
         User member = userRepository.findByTelegramId(memberTelegramId)
@@ -86,6 +91,8 @@ public class MaintenanceService {
         return saved;
     }
 
+    // Kiểm tra LANDLORD rồi chọn đối tượng State từ trạng thái hiện tại của yêu cầu.
+    // State quyết định chuyển đổi hợp lệ; service lưu kết quả, ghi nhật ký và phát sự kiện thay đổi.
     @Transactional
     public MaintenanceRequest updateMaintenanceStatus(Long landlordTelegramId, Long requestId, MaintenanceStatus newStatus, String landlordNote) {
         User landlord = userRepository.findByTelegramId(landlordTelegramId)
@@ -119,6 +126,8 @@ public class MaintenanceService {
                 .orElseThrow(() -> new BusinessException("Không tìm thấy yêu cầu sự cố #" + id));
     }
 
+    // LANDLORD được xem sự cố chung; MEMBER chỉ xem được yêu cầu do chính mình tạo.
+    // Kiểm tra bản ghi tại đây bảo vệ cả truy cập từ nút chi tiết và lệnh trực tiếp.
     @Transactional(readOnly = true)
     public MaintenanceRequest getMaintenanceForUser(User viewer, Long requestId) {
         MaintenanceRequest request = getMaintenanceRequestById(requestId);

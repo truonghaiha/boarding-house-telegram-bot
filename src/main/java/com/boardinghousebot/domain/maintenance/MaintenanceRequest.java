@@ -6,6 +6,9 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
+/**
+ * Yêu cầu sự cố gắn với người báo và phòng tại lúc tạo, kèm trạng thái và thời điểm xử lý.
+ */
 @Entity
 @Table(name = "maintenance_requests", indexes = {
         @Index(name = "idx_maint_member", columnList = "member_id"),

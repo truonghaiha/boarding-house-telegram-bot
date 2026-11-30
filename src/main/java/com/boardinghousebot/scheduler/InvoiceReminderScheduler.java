@@ -17,6 +17,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Tác vụ định kỳ nhắc hóa đơn sắp đến hạn và xử lý các hóa đơn đã quá hạn thanh toán.
+ */
 @Component
 public class InvoiceReminderScheduler {
 

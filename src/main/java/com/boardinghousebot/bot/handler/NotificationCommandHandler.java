@@ -111,6 +111,7 @@ public class NotificationCommandHandler implements CommandHandler {
     // Đọc thông báo qua kiểm tra người nhận rồi hiển thị nội dung cùng thời điểm tạo.
     // Mở chi tiết không tự đánh dấu; chỉ thêm nút Đã đọc khi bản ghi vẫn chưa được đọc.
     private void showDetail(Long chatId, User user, Long id, BotMessageSender sender) {
+        // Service kiểm tra người nhận của ID thông báo; mở chi tiết không tự đánh dấu đã đọc.
         Notification notification = notificationService.getNotificationForUser(id, user.getTelegramId());
         var rows = new java.util.ArrayList<InlineKeyboardRow>();
         if (!notification.isRead()) rows.add(new InlineKeyboardRow(TelegramKeyboardUtil.createButton("✅ Đã đọc", "NOTIFICATION_READ_" + id)));

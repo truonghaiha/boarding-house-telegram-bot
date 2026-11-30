@@ -307,6 +307,7 @@ public class MenuHandler implements CommandHandler {
     // Kiểm tra ADMIN trước khi lấy nhật ký và định dạng thông tin thao tác.
     // Repository trả thứ tự thời điểm giảm dần, tiếp đến ID để bản ghi cùng thời điểm vẫn ổn định.
     private void showAuditLogs(Long chatId, User adminUser, BotMessageSender messageSender) {
+        // Màn hình nhật ký chỉ dành cho ADMIN cấu hình; danh sách hiển thị mới nhất trước.
         if (adminUser.getRole() != Role.ADMIN) {
             messageSender.sendNotice(chatId, "Bạn không có quyền thực hiện chức năng này.");
             return;

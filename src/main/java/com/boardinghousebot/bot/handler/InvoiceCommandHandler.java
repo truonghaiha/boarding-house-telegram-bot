@@ -65,6 +65,7 @@ public class InvoiceCommandHandler implements CommandHandler {
     // Luồng ghi số, chốt tiền được dùng chung với phần Điện nước để không tạo hai quy trình nghiệp vụ.
     @Override
     public void handle(Update update, User user, BotMessageSender messageSender) {
+        // Điều phối callback/lệnh hóa đơn; quyền xem chi tiết vẫn được kiểm tra ở service.
         String action = update.hasMessage() ? update.getMessage().getText() : update.getCallbackQuery().getData();
         Long actionChatId = update.hasMessage() ? update.getMessage().getChatId() : update.getCallbackQuery().getMessage().getChatId();
         var actionStep = stateService.getState(user.getTelegramId()).getStep();

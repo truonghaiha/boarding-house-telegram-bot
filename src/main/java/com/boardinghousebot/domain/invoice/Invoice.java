@@ -26,12 +26,14 @@ public class Invoice {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "member_id")
+    // Người đứng tên hóa đơn được giữ quyền xem sau khi rời hoặc chuyển phòng.
     private User member;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "contract_id")
     private Contract contract;
 
+    // Liên kết kỳ thuê mới; hóa đơn tháng cũ có thể để null và dùng billingMonth/billingYear.
     @Column(name="utility_cycle_id", unique=true)
     private Long utilityCycleId;
     private LocalDate periodStart;
@@ -48,6 +50,7 @@ public class Invoice {
     public void setPeriodStart(LocalDate date) { periodStart = date; }
     public LocalDate getPeriodEnd() { return periodEnd; }
     public void setPeriodEnd(LocalDate date) { periodEnd = date; }
+    // Ưu tiên khoảng ngày của kỳ thuê, lùi về tháng/năm với dữ liệu hóa đơn cũ.
     public String getPeriodDisplay() {
         var f = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
         return periodStart == null || periodEnd == null ? String.format("%02d/%d", billingMonth, billingYear)
@@ -72,6 +75,7 @@ public class Invoice {
     @Column(name = "total_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal totalAmount;
 
+    // Tổng đã thu dùng để tính số còn nợ; từng lần thu vẫn được lưu riêng trong Payment.
     @Column(name = "paid_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal paidAmount;
 

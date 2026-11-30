@@ -396,6 +396,7 @@ public class TenantCommandHandler implements CommandHandler {
     // Đọc người thuê và phòng đích từ trạng thái đã xác nhận rồi gọi nghiệp vụ chuyển.
     // RoomService xử lý lịch sử cư trú và hợp đồng liên quan trong cùng giao dịch.
     private void executeMoveTenant(Long chatId, Long landlordTelegramId, UserConversationState state, BotMessageSender messageSender) {
+        // Chỉ gọi service sau khi wizard đã chọn đủ người thuê và phòng đích.
         if (state.getStep() != Step.MOVE_TENANT_CONFIRM) {
             messageSender.sendNotice(chatId, "❌ Thao tác đã hết hiệu lực. Vui lòng bắt đầu lại."); return;
         }

@@ -16,6 +16,7 @@ public class User {
     private Long id;
 
     @Column(name = "telegram_id", nullable = false, unique = true)
+    // ID bền vững do Telegram cấp, dùng để xác định tài khoản trong lệnh và phân quyền.
     private Long telegramId;
 
     @Column(name = "username")
@@ -39,6 +40,7 @@ public class User {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "room_id")
+    // Chỉ là phòng hiện tại; các lần ở trước được lưu riêng trong room_stays.
     private Room room;
 
     @Column(name = "created_at", nullable = false, updatable = false)

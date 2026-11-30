@@ -32,6 +32,7 @@ public class RoomStayService {
         this.invoices = invoices;
     }
 
+    // unconfirmed báo dữ liệu phòng, lịch sử cư trú và hợp đồng chưa khớp; không cấp quyền thuê khi cờ này bật.
     public record CurrentResidence(Room room, boolean unconfirmed) {
         public boolean isRenting() { return room != null && !unconfirmed; }
         public String displayStatus() {
@@ -50,6 +51,7 @@ public class RoomStayService {
         if (member.getRole() != Role.MEMBER) {
             throw new BusinessException("Chỉ MEMBER mới có trạng thái thuê phòng.");
         }
+        // openStays là các lần ở chưa ghi ngày rời; đúng một bản ghi mới xác nhận được phòng hiện tại.
         var openStays = repository.findByMemberTelegramIdAndLeftAtIsNull(telegramId);
         var activeContract = contracts.findActiveContractByMemberTelegramId(telegramId);
         Room room = member.getRoom();
@@ -82,6 +84,7 @@ public class RoomStayService {
                 && (action.equals("MEMBER_AVAILABLE_ROOMS") || action.matches("MEMBER_AVAILABLE_ROOMS_[0-9]+"))) return true;
         if (getCurrentResidence(user.getTelegramId()).isRenting()) return true;
         if (step != Step.NONE || command.equals("/room") || command.equals("/tenant")) return false;
+        // Chỉ cho mở lối xem lịch sử khi có bằng chứng cư trú, hợp đồng hoặc hóa đơn đã lưu.
         boolean hasHistory = repository.existsByMemberTelegramIdAndJoinedAtLessThanEqual(user.getTelegramId(), LocalDateTime.now())
                 || contracts.existsByMemberTelegramId(user.getTelegramId())
                 || invoices.existsByMemberTelegramId(user.getTelegramId());
@@ -120,6 +123,7 @@ public class RoomStayService {
     // Mốc rời phòng là ranh giới kết thúc; không tự suy diễn cư trú ngoài khoảng đã ghi nhận.
     @Transactional(readOnly = true)
     public boolean canReadInterval(User member, Long roomId, java.time.LocalDate start, java.time.LocalDate end, LocalDateTime createdAt) {
+        // Kỳ baseline có start=end; cộng một ngày để vẫn kiểm tra được giao điểm với ngày vào ở.
         return repository.findByMemberTelegramIdAndRoomId(member.getTelegramId(),roomId).stream().anyMatch(stay ->
                 stay.getJoinedAt().isBefore((end.equals(start)?end.plusDays(1):end).atStartOfDay())
                 && (stay.getLeftAt()==null || stay.getLeftAt().toLocalDate().isAfter(start))

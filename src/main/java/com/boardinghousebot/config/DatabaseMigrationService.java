@@ -39,6 +39,7 @@ public class DatabaseMigrationService {
      * @return true if migration was performed, false if schema was already up-to-date or skipped.
      */
     public boolean migrateSchemaIfNeeded() {
+        // Kiểm tra cấu trúc hiện có trước khi chuyển dữ liệu; chạy lại phải giữ nguyên bản ghi cũ.
         try (Connection conn = dataSource.getConnection();
              Statement stmt = conn.createStatement()) {
 
@@ -136,6 +137,7 @@ public class DatabaseMigrationService {
      * Determines whether the CREATE TABLE SQL of 'notifications' allows current NotificationTypes.
      */
     public boolean isSchemaUpToDate(String createTableSql) {
+        // So sánh định nghĩa bảng SQLite để quyết định có cần bước chuyển schema hay không.
         if (createTableSql == null || createTableSql.trim().isEmpty()) {
             return true;
         }
@@ -156,6 +158,7 @@ public class DatabaseMigrationService {
     // Chỉ dựng lại bảng khi ràng buộc cũ chưa chấp nhận UNSPECIFIED.
     // Sao chép các cột hiện có, dựng lại index/trigger, kiểm tra khóa ngoại và rollback khi lỗi.
     public void migratePaymentMethods() {
+        // Bổ sung khả năng lưu phương thức thanh toán cho dữ liệu đã tồn tại.
         try(var conn=dataSource.getConnection(); var stmt=conn.createStatement()) {
             String ddl;
             try(var rs=stmt.executeQuery("SELECT sql FROM sqlite_master WHERE type='table' AND name='payments'")) {
@@ -195,6 +198,7 @@ public class DatabaseMigrationService {
     // Bổ sung các cột kỳ nếu thiếu rồi tách ràng buộc hóa đơn tháng cũ khỏi hóa đơn theo kỳ.
     // Dùng chỉ mục riêng cho dữ liệu legacy và utility_cycle_id để giữ lịch sử mà vẫn chống hóa đơn trùng kỳ.
     public void migrateInvoiceCycleIndexes() {
+        // Điều chỉnh chỉ mục liên quan kỳ thuê mà không tạo lại hóa đơn lịch sử.
         try (Connection conn=dataSource.getConnection(); Statement stmt=conn.createStatement()) {
             var columns=new java.util.ArrayList<String>();
             try (var rs=stmt.executeQuery("PRAGMA table_info(invoices)")) {

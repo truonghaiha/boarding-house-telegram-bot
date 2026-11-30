@@ -60,6 +60,7 @@ public class NotificationObserver {
                 this.invoiceRepository = invoiceRepository;
         }
 
+        // Đổi vai trò làm mới nội dung quyền trong hộp thư của chính tài khoản bị thay đổi.
         @EventListener
         public void handleRoleChanged(RoleChangedEvent event) {
                 User user = event.getUser();
@@ -106,6 +107,7 @@ public class NotificationObserver {
         }
 
         @EventListener
+        // Báo yêu cầu bảo trì mới cho những người quản lý nhà trọ.
         public void handleMaintenanceCreated(MaintenanceCreatedEvent event) {
                 MaintenanceRequest req = event.getRequest();
                 log.info("Received MaintenanceCreatedEvent for Maintenance ID={}", req.getId());
@@ -159,6 +161,7 @@ public class NotificationObserver {
         }
 
         @EventListener
+        // Gửi tiến độ xử lý về đúng người đã tạo yêu cầu bảo trì.
         public void handleMaintenanceStatusChanged(MaintenanceStatusChangedEvent event) {
                 MaintenanceRequest req = event.getRequest();
                 MaintenanceStatus oldStatus = event.getPreviousStatus();
@@ -223,6 +226,7 @@ public class NotificationObserver {
         }
 
         @EventListener
+        // Dựa vào loại thay đổi để thông báo xếp, chuyển hoặc rời phòng cho người liên quan.
         public void handleMemberRoomChanged(MemberRoomChangedEvent event) {
                 User member = event.getMember();
                 MemberRoomChangedEvent.ChangeType type = event.getChangeType();
@@ -312,6 +316,7 @@ public class NotificationObserver {
         }
 
         @EventListener
+        // Thông báo điều khoản hợp đồng mới cho người đứng tên và người ở phòng theo quyền hiện tại.
         public void handleContractCreated(ContractCreatedEvent event) {
                 Contract contract = event.getContract();
                 Room room = contract.getRoom();
@@ -363,6 +368,7 @@ public class NotificationObserver {
         }
 
         @EventListener
+        // Tạo thông báo kết thúc hợp đồng trước khi dữ liệu cư trú hiện tại bị đóng.
         public void handleContractEnded(ContractEndedEvent event) {
                 Contract contract = event.contract();
                 Room room = contract.getRoom();
@@ -397,6 +403,7 @@ public class NotificationObserver {
         }
 
         @EventListener
+        // Dùng chỉ số và đơn giá của bản ghi để báo lượng tiêu thụ điện hoặc nước.
         public void handleMeterReadingCreated(MeterReadingCreatedEvent event) {
                 MeterReading reading = event.getReading();
                 Room room = reading.getRoom();
@@ -460,6 +467,7 @@ public class NotificationObserver {
         }
 
         @EventListener
+        // Nội dung hóa đơn lấy từ bản ghi đã lưu, gồm tổng tiền và hạn thanh toán của kỳ.
         public void handleInvoiceCreated(InvoiceCreatedEvent event) {
                 Invoice invoice = event.getInvoice();
                 Room room = invoice.getRoom();
@@ -520,6 +528,7 @@ public class NotificationObserver {
         // Kiểm tra lại quyền xem hóa đơn hiện tại và chống trùng riêng cho từng người nhận trước khi lưu, gửi.
         @Transactional(propagation = Propagation.REQUIRES_NEW)
         @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+        // Dùng danh sách người nhận đã chụp lúc ghi tiền để không bỏ sót người vừa trả phòng.
         public void handlePaymentRecorded(PaymentRecordedEvent event) {
                 Payment payment = event.getPayment();
                 if (payment == null) return;

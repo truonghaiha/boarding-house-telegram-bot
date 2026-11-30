@@ -27,6 +27,7 @@ public final class BotUiSessionManager {
     private static final int BUTTON_PAGE_SIZE = 40;
     private static final int MAX_HISTORY = 30;
     private final Supplier<TelegramClient> client;
+    // Khóa gồm chat và người dùng để phiên của hai người trong cùng nhóm không lẫn nhau.
     private final Map<Key, Session> sessions = new ConcurrentHashMap<>();
 
     public BotUiSessionManager(Supplier<TelegramClient> client) { this.client = client; }
@@ -43,6 +44,7 @@ public final class BotUiSessionManager {
     public record Destination(String action, Map<String, Object> filters) {}
     private record Screen(String action, Map<String, Object> filters, List<String> textPages,
                           InlineKeyboardMarkup keyboard, String parseMode, Role role) {}
+    // Lưu cả màn hình và trang đang xem để Quay lại đúng vị trí trong danh sách phân trang.
     private record VisitedScreen(Screen screen, int page) {}
     private record ViewContext(Screen screen, int page, List<VisitedScreen> history) {}
     private static final class Session {

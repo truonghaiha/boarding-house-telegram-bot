@@ -29,6 +29,7 @@ public class UtilityRateService {
         this.rates = rates; this.users = users; this.authorization = authorization;
         this.notifications = notifications; this.events = events; this.audit = audit;
     }
+    // Ngày hiệu lực đơn giá dùng múi giờ Việt Nam để không lệch ngày khi máy chủ ở vùng khác.
     public static LocalDate today() { return LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")); }
     @Transactional(readOnly = true)
     public Optional<UtilityRate> current(UtilityType type) { return at(type, today()); }
@@ -59,6 +60,7 @@ public class UtilityRateService {
         authorization.requireLandlord(landlord);
         if (type == null || price == null || price.signum() <= 0 || price.scale() > 2 || price.precision() > 12)
             throw new BusinessException("Đơn giá phải lớn hơn 0, tối đa 2 chữ số thập phân.");
+        // old là giá hiện hành; không tạo thêm bản ghi lịch sử nếu giá mới bằng giá cũ.
         var old = current(type);
         if (old.isPresent() && old.get().getUnitPrice().compareTo(price) == 0) return old.get();
         var rate = rates.save(new UtilityRate(type, price, today()));

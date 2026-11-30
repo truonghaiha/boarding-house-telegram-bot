@@ -227,6 +227,7 @@ public class RoomService {
 
     @Transactional
     public User assignMemberToRoom(Long landlordTelegramId, Long targetTelegramId, Long roomId, String phoneNumber) {
+        // Biến thể có số điện thoại chuẩn hóa đầu vào trước khi dùng chung quy trình xếp phòng.
         return assignMember(landlordTelegramId, targetTelegramId, roomId,
                 com.boardinghousebot.util.PhoneNumberUtil.normalizeRequired(phoneNumber));
     }
@@ -256,6 +257,7 @@ public class RoomService {
             throw new BusinessException("Phòng đã đủ số người.");
         }
 
+        // Chỉ cập nhật số điện thoại khi chủ trọ nhập; dữ liệu cũ được giữ nếu tham số null.
         if (phoneNumber != null) targetUser.setPhoneNumber(com.boardinghousebot.util.PhoneNumberUtil.normalizeRequired(phoneNumber));
         roomStayService.enter(targetUser, room, java.time.LocalDateTime.now());
         targetUser.setRoom(room);
@@ -302,6 +304,7 @@ public class RoomService {
         if (currentRoom == null) {
             throw new BusinessException("Người dùng chưa được xếp vào phòng nào.");
         }
+        // expectedRoomId bảo vệ thao tác xác nhận từ màn hình cũ sau khi người thuê đã chuyển phòng.
         if (expectedRoomId != null && !expectedRoomId.equals(currentRoom.getId())) {
             throw new BusinessException("Người thuê không còn ở phòng đã chọn. Vui lòng kiểm tra lại.");
         }
@@ -360,6 +363,7 @@ public class RoomService {
 
         // Active Contract migration
         LocalDate moveDate = LocalDate.now();
+        // Chỉ người đứng tên hợp đồng ACTIVE mới cần chuyển hợp đồng; người ở cùng chỉ đổi lịch sử cư trú.
         Optional<Contract> activeContractOpt = contractRepository.findActiveContractByMemberTelegramId(targetTelegramId);
         Contract oldContract = null;
         Contract newContract = null;

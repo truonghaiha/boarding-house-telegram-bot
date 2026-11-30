@@ -55,6 +55,7 @@ public class PaymentService {
     // Đây là lối dùng của giao diện xác nhận đã nhận đủ tiền, không yêu cầu nhập số tiền từng phần.
     @Transactional
     public Payment recordFullPayment(Long actor, Long invoiceId, PaymentMethod method, String note) {
+        // Giao diện hiện tại xác nhận thu đủ: lấy đúng số còn nợ tại thời điểm ghi nhận.
         var invoice=invoiceRepository.findByIdWithDetails(invoiceId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy hóa đơn."));
         return recordPayment(actor,invoiceId,invoice.getRemainingAmount(),method,note);
@@ -75,6 +76,7 @@ public class PaymentService {
             throw new BusinessException("Số tiền thanh toán phải lớn hơn 0.");
         }
 
+        // remaining tính từ tổng hóa đơn trừ các khoản đã trả, dùng để chặn thu vượt.
         BigDecimal remaining = invoice.getRemainingAmount();
         if (amount.compareTo(remaining) > 0) {
             throw new BusinessException(String.format("Số tiền thanh toán (%s VNĐ) vượt quá số tiền còn lại (%s VNĐ).",
@@ -88,6 +90,7 @@ public class PaymentService {
         Payment payment = new Payment(invoice, amount, paymentMethod, note);
         Payment savedPayment = paymentRepository.save(payment);
 
+        // Lưu Payment riêng để giữ lịch sử từng lần thu, đồng thời cập nhật tổng đã trả trên Invoice.
         BigDecimal newPaidAmount = invoice.getPaidAmount().add(amount);
         invoice.setPaidAmount(newPaidAmount);
         invoice.setStatus(invoice.calculateCurrentStatus());
@@ -121,6 +124,7 @@ public class PaymentService {
         return paymentRepository.findByInvoiceIdOrderByPaymentDateDesc(invoiceId);
     }
 
+    // Chỉ định dạng số cho thông báo lỗi; không dùng kết quả này để tính toán tiền.
     private String formatNumber(BigDecimal val) {
         if (val == null) return "0";
         if (val.stripTrailingZeros().scale() <= 0) {

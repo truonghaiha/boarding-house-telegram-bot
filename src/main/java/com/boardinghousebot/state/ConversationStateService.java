@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class ConversationStateService {
 
+    // Khóa là Telegram ID; map đồng thời giữ các cuộc hội thoại độc lập khi nhiều người dùng bot.
     private final Map<Long, UserConversationState> stateMap = new ConcurrentHashMap<>();
 
     // Lấy trạng thái theo Telegram ID và khởi tạo Step.NONE khi chưa có.
@@ -34,6 +35,7 @@ public class ConversationStateService {
     }
 
     public void clearState(Long telegramId) {
+        // Hủy cả bước wizard và dữ liệu nhập đang chờ của đúng người dùng.
         if (telegramId == null) return;
         stateMap.remove(telegramId);
     }

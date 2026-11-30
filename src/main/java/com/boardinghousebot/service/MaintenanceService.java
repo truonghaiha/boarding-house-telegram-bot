@@ -130,6 +130,7 @@ public class MaintenanceService {
     // Kiểm tra bản ghi tại đây bảo vệ cả truy cập từ nút chi tiết và lệnh trực tiếp.
     @Transactional(readOnly = true)
     public MaintenanceRequest getMaintenanceForUser(User viewer, Long requestId) {
+        // Kiểm tra quyền trên bản ghi cụ thể, kể cả khi ID đến từ callback Telegram cũ.
         MaintenanceRequest request = getMaintenanceRequestById(requestId);
         if (viewer.getRole() != com.boardinghousebot.domain.user.Role.LANDLORD) {
             authorizationService.requireMember(viewer);

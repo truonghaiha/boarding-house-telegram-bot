@@ -38,6 +38,7 @@ public class UtilityCycleFlow {
     // Xử lý các callback kỳ điện nước và bước nhập số thuộc luồng hiện tại; trả false nếu không thuộc luồng này.
     // Đối chiếu kỳ, bước và phiên bản khi xác nhận; thao tác lưu và kiểm tra nghiệp vụ được giao cho service.
     public boolean meter(Long chat,User user,String action,UserConversationState state,BotMessageSender sender) {
+        // Trả true khi action thuộc luồng điện nước; false để handler gọi chuyển cho luồng khác.
         boolean member=user.getRole()==Role.MEMBER;
         if (!(action.startsWith("METER_CYCLE_") || action.startsWith("MEMBER_CYCLE_") || action.equals("METER_ADD")
                 || action.equals("METER_LIST_ALL") || action.equals("METER_LIST_LATEST") || Set.of("MEMBER_METERS","MEMBER_METER_ALL").contains(action)
@@ -167,6 +168,7 @@ public class UtilityCycleFlow {
     // Đối chiếu ID kỳ trên nút với kỳ và bước hội thoại đang chờ xử lý.
     // Ngăn nút ở màn hình cũ xác nhận nhầm cho một kỳ hoặc bước nhập khác.
     private void requireState(UserConversationState state,Long id,Step step) {
+        // Đối chiếu ID kỳ và bước nhập hiện tại để callback cũ không ghi vào bản nháp khác.
         if(state.getStep()!=step || !id.equals(state.getData().get("cycleId"))) throw new BusinessException("Thao tác đã hết hiệu lực. Vui lòng mở lại kỳ.");
     }
     // Liệt kê phòng có hợp đồng ACTIVE để mở kỳ, tiếp tục bản nháp hoặc xem hóa đơn đã có.
@@ -337,6 +339,7 @@ public class UtilityCycleFlow {
     // Nhận các callback lập hóa đơn theo kỳ và trả false nếu handler cần xử lý ở luồng khác.
     // Đọc danh sách kỳ sắp đến hạn hoặc mở bộ chọn phòng của cùng luồng ghi số và chốt kỳ.
     public boolean invoice(Long chat,User user,String action,UserConversationState state,BotMessageSender sender) {
+        // Các thao tác xem trước và phát hành hóa đơn dùng cùng bản nháp kỳ đã chốt.
         if(!(action.equals("INVOICE_ADD") || action.equals("INVOICE_LIST_DUE") || action.startsWith("INVOICE_CYCLE_") || state.getStep()==Step.CREATE_INVOICE_CYCLE_CONFIRM)) return false;
         if(user.getRole()!=Role.LANDLORD) sender.sendNotice(chat,"❌ Bạn không có quyền lập hóa đơn.");
         else if(action.equals("INVOICE_LIST_DUE")) {

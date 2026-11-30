@@ -84,6 +84,7 @@ public class ContractService {
         }
 
         Room room = member.getRoom();
+        // expectedRoomId là phòng đã chọn trên màn hình trước; kiểm tra lại để tránh callback cũ tạo sai hợp đồng.
         if (room == null) {
             throw new BusinessException("Người thuê chưa được xếp vào phòng nào.");
         }
@@ -108,6 +109,7 @@ public class ContractService {
                 "Landlord " + landlordTelegramId + " tạo hợp đồng cho member " + memberTelegramId + " ở phòng " + room.getRoomNumber());
         log.info("Created contract ID={} for Member {} in Room {}", savedContract.getId(), memberTelegramId, room.getRoomNumber());
 
+        // Bắt đầu đợt thuê mới thì xóa hộp thư của đợt thuê cũ của mọi MEMBER trong phòng.
         userRepository.findByRoomId(room.getId()).stream().filter(user -> user.getRole() == Role.MEMBER)
                 .forEach(user -> notificationService.clearNotificationsForUser(user.getTelegramId()));
         eventPublisher.publishEvent(new ContractCreatedEvent(savedContract));
@@ -132,6 +134,7 @@ public class ContractService {
 
         validateContractInputs(newStartDate, newEndDate, newMonthlyRent, newDeposit);
 
+        // Chỉ dời lịch của kỳ còn nháp; hóa đơn và kỳ đã chốt là dữ liệu lịch sử.
         if(utilityCycles!=null) {
             for(var cycle:utilityCycles.findByContractIdOrderByIdDesc(contractId)) {
                 // Bỏ qua kỳ đã chốt để thay đổi hợp đồng không viết lại lịch sử chỉ số và tiền điện nước.
@@ -188,6 +191,7 @@ public class ContractService {
         eventPublisher.publishEvent(new ContractEndedEvent(savedContract));
 
         // Notify the current residents before closing their residence records.
+        // Lấy danh sách trước khi gỡ từng người vì thao tác gỡ làm thay đổi quan hệ phòng.
         var residents = userRepository.findByRoomId(contract.getRoom().getId()).stream()
                 .filter(user -> user.getRole() == Role.MEMBER).toList();
         for (var resident : residents) {

@@ -20,6 +20,7 @@ public class Contract {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "member_id", nullable = false)
+    // Chỉ người này đứng tên hợp đồng; người ở cùng có lịch sử cư trú riêng.
     private User member;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -32,6 +33,7 @@ public class Contract {
     @Column(name = "end_date", nullable = false)
     private LocalDate endDate;
 
+    // Mức thuê thỏa thuận tại hợp đồng, làm cơ sở mở kỳ thuê và tính tiền phòng.
     @Column(name = "monthly_rent", nullable = false, precision = 12, scale = 2)
     private BigDecimal monthlyRent;
 

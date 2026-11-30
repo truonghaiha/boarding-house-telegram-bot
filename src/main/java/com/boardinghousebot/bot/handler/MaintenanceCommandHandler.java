@@ -234,6 +234,7 @@ public class MaintenanceCommandHandler implements CommandHandler {
     // Đọc sự cố có kiểm tra quyền rồi hiển thị mô tả, trạng thái và mốc thời gian.
     // Các nút thay đổi trạng thái phụ thuộc vai trò và trạng thái hiện tại của bản ghi.
     private void showMaintenanceDetail(Long chatId, User user, Long requestId, BotMessageSender messageSender) {
+        // ID từ callback vẫn phải qua kiểm tra quyền xem yêu cầu cụ thể tại service.
         MaintenanceRequest r = maintenanceService.getMaintenanceForUser(user, requestId);
 
         String detailText = String.format("""

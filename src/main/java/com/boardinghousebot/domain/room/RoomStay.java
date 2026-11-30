@@ -17,6 +17,7 @@ public class RoomStay {
     private Room room;
     @Column(name = "joined_at", nullable = false)
     private LocalDateTime joinedAt;
+    // Null nghĩa là khoảng cư trú còn mở; khi rời phòng chỉ đóng mốc này, không xóa lịch sử.
     @Column(name = "left_at")
     private LocalDateTime leftAt;
 
@@ -30,6 +31,7 @@ public class RoomStay {
     public Room getRoom() { return room; }
     public LocalDateTime getJoinedAt() { return joinedAt; }
     public LocalDateTime getLeftAt() { return leftAt; }
+    // Chặn thời điểm rời trước thời điểm vào để khoảng cư trú luôn hợp lệ.
     public void leave(LocalDateTime time) { leftAt = time.isBefore(joinedAt) ? joinedAt : time; }
 
     // Xét tháng theo khoảng từ đầu tháng đến đầu tháng sau và đối chiếu khoảng cư trú.

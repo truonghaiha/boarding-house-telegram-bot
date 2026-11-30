@@ -266,6 +266,7 @@ public class ContractCommandHandler implements CommandHandler {
     // Xử lý đúng trường dữ liệu theo Step, kiểm tra ngày và số tiền rồi chuyển sang bước kế tiếp.
     // Bước xác nhận chỉ nhận thao tác từ nút, tránh văn bản tự do vô tình tạo hoặc sửa hợp đồng.
     private void handleConversationStep(Long chatId, User user, String input, UserConversationState state, BotMessageSender messageSender) {
+        // Mỗi bước chỉ nhận trường đang chờ; dữ liệu đã nhập được giữ trong state tới lúc xác nhận.
         log.debug("CONTRACT STATE ROUTING: telegramId={}, step={}, input={}", user.getTelegramId(), state.getStep(), input);
         switch (state.getStep()) {
             case CREATE_CONTRACT_ROOM_SELECT -> {

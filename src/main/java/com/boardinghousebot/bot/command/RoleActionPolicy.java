@@ -21,6 +21,7 @@ public final class RoleActionPolicy {
     public static boolean allows(User user, String command, String action, Step step, boolean textInput) {
         if (user == null || user.getRole() == null || action == null) return false;
         Role role = user.getRole();
+        // Thông báo được tra theo người nhận tại service, nên mọi vai trò có thể mở lối vào hộp thư.
         if (command.equals("/notification")) return true; // Always scoped to the recipient.
         if (command.equals("/menu")) {
             if (action.startsWith("ADMIN_") || action.startsWith("/promote")
@@ -29,6 +30,7 @@ public final class RoleActionPolicy {
             return true;
         }
         if (role == Role.ADMIN) return false;
+        // Wizard tạo yêu cầu bảo trì thuộc MEMBER; các wizard quản lý còn lại thuộc LANDLORD.
         boolean creatingMaintenance = step != null && step.name().startsWith("CREATE_MAINTENANCE");
         if (step != null && step != Step.NONE) {
             if (command.equals("/maintenance")) {

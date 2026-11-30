@@ -70,6 +70,7 @@ public class MeterCommandHandler implements CommandHandler {
     // Các lối chỉ số theo tháng và callback cũ tiếp tục được phân luồng riêng để tra cứu dữ liệu đã có.
     @Override
     public void handle(Update update, User user, BotMessageSender messageSender) {
+        // Luồng kỳ thuê mới và chỉ số tháng cũ cùng đi qua điểm vào này theo action hiện tại.
         String action = update.hasMessage() ? update.getMessage().getText() : update.getCallbackQuery().getData();
         Long actionChatId = update.hasMessage() ? update.getMessage().getChatId() : update.getCallbackQuery().getMessage().getChatId();
         var actionStep = stateService.getState(user.getTelegramId()).getStep();

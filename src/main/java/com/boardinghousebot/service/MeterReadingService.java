@@ -39,6 +39,7 @@ public class MeterReadingService {
     private com.boardinghousebot.repository.InvoiceRepository invoiceRepository;
 
     public BigDecimal getPeriodUnitPrice(UtilityType type, Integer month, Integer year) {
+        // Giá của bản ghi tháng cũ tra theo kỳ sử dụng, tránh lấy giá mới để tính lại lịch sử.
         return utilityRateService.forPeriod(type, month, year);
     }
 
@@ -239,6 +240,7 @@ public class MeterReadingService {
     // Biết ID hoặc có callback cũ không đủ để xem dữ liệu phòng khác.
     @Transactional(readOnly = true)
     public MeterReading getReadingForUser(User viewer, Long readingId) {
+        // Quyền xem được xét trên chỉ số cụ thể và lịch sử cư trú của phòng tại kỳ đó.
         MeterReading reading = getReadingById(readingId);
         if (viewer.getRole() != Role.LANDLORD) {
             authorizationService.requireMember(viewer);
@@ -252,6 +254,7 @@ public class MeterReadingService {
     // Tra đối tượng UtilityPricingStrategy theo loại tiện ích rồi giao việc tính phí.
     // Nếu chưa có chiến lược tương ứng thì dùng phép nhân đơn giản với dữ liệu không rỗng.
     public BigDecimal calculateCharge(UtilityType utilityType, BigDecimal consumption, BigDecimal unitPrice) {
+        // Giao cho chiến lược tương ứng với điện hoặc nước; tham số là lượng dùng và giá của kỳ.
         UtilityPricingStrategy strategy = strategyMap.get(utilityType);
         if (strategy == null) {
             if (consumption == null || unitPrice == null) return BigDecimal.ZERO;

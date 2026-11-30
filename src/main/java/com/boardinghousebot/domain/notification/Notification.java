@@ -33,12 +33,14 @@ public class Notification {
     @Column(name = "message", columnDefinition = "TEXT", nullable = false)
     private String message;
 
+    // Cặp loại/ID liên kết thông báo với hóa đơn, hợp đồng hoặc bản ghi nghiệp vụ nguồn.
     @Column(name = "reference_type")
     private String referenceType;
 
     @Column(name = "reference_id")
     private Long referenceId;
 
+    // Trạng thái hộp thư của riêng recipient, độc lập với việc Telegram đã gửi tin hay chưa.
     @Column(name = "is_read", nullable = false)
     private boolean isRead = false;
 

@@ -150,6 +150,7 @@ public class UserService {
     // Từ khóa khác tìm theo tên hoặc username, cho phép bỏ dấu @ ở đầu username.
     @Transactional(readOnly = true)
     public List<User> searchUsersAsAdmin(User actor, String query) {
+        // Kiểm tra ADMIN từ cấu hình hiện tại trước khi trả kết quả tìm kiếm tài khoản.
         authorizationService.requireAdmin(actor);
         if (query == null || query.isBlank()) return List.of();
         String normalized = query.trim();
@@ -236,6 +237,7 @@ public class UserService {
     // Toàn bộ thao tác nằm trong một giao dịch, tránh chuyển quyền dở dang khi điều kiện thuê chưa hợp lệ.
     @Transactional
     public void synchronizeConfiguredAdmin() {
+        // Đồng bộ vai trò ADMIN trong database với TELEGRAM_ADMIN_ID lúc khởi động.
         Long configuredId = telegramConfig.getRequiredAdminTelegramId();
         Optional<User> configuredUser = userRepository.findByTelegramIdWithRoom(configuredId);
         // Validate before changing any account; failure rolls back the entire transfer.
@@ -252,6 +254,7 @@ public class UserService {
     // Chặn cấp ADMIN cho tài khoản còn phòng hoặc hợp đồng ACTIVE đứng tên.
     // Điều kiện này được kiểm tra cả khi đồng bộ khởi động và khi tài khoản tương tác lại.
     private void requireAdminEligibility(User user) {
+        // Người được cấp ADMIN không được còn phòng hoặc hợp đồng thuê ACTIVE.
         if (user.getRoom() != null || contractRepository.existsByMemberTelegramIdAndStatus(
                 user.getTelegramId(), com.boardinghousebot.domain.contract.ContractStatus.ACTIVE)) {
             throw new BusinessException("Tài khoản cấu hình ADMIN còn liên kết thuê phòng; cần xử lý tình trạng thuê trước khi đổi vai trò.");

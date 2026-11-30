@@ -105,6 +105,7 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     public long getUnreadCount(Long telegramId) {
+        // Bộ đếm chỉ lấy hộp thư của Telegram ID hiện tại để hiển thị huy hiệu menu.
         return notificationRepository.countByRecipientTelegramIdAndIsReadFalse(telegramId);
     }
 

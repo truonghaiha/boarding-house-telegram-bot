@@ -15,10 +15,12 @@ public class UtilityCycle {
     // Phiên bản giúp Hibernate phát hiện cập nhật đồng thời và đối chiếu bản xem trước lúc xác nhận.
     @Version private Long version;
     @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="contract_id",nullable=false) private Contract contract;
+    // Hai mốc thực tế của kỳ dùng để tính mức tiêu thụ và xác định quyền xem lịch sử.
     @Column(name="period_start",nullable=false) private LocalDate periodStart;
     private LocalDate periodEnd;
     // Mốc dự kiến giữ riêng để ngày trả phòng sớm không làm thay đổi hạn thanh toán đã lên lịch.
     private LocalDate plannedEnd;
+    // Ngày ghi chỉ số có thể khác plannedEnd khi chốt theo ngày thực tế hoặc trả phòng sớm.
     private LocalDate readingDate;
     private LocalDateTime createdAt = LocalDateTime.now();
     private LocalDateTime finalizedAt;
@@ -26,7 +28,9 @@ public class UtilityCycle {
     @Column(nullable=false) private boolean baseline;
     @Column(nullable=false) private boolean finalized;
     @Column(nullable=false) private boolean checkout;
+    // Cho biết chủ trọ đã xác nhận tiền phòng và ngày chốt khác lịch kỳ thông thường.
     @Column(nullable=false) private boolean adjusted;
+    // Số đầu kỳ kế thừa từ số cuối kỳ trước; số cuối kỳ là chỉ số vừa nhập.
     @Column(precision=12,scale=2) private BigDecimal previousElectricity;
     @Column(precision=12,scale=2) private BigDecimal previousWater;
     @Column(precision=12,scale=2) private BigDecimal electricity;
@@ -35,6 +39,7 @@ public class UtilityCycle {
     @Column(precision=12,scale=2) private BigDecimal electricityPrice;
     @Column(precision=12,scale=2) private BigDecimal waterPrice;
     @Column(precision=12,scale=2) private BigDecimal rent;
+    // Chênh lệch chỉ số nhân với đơn giá đã lưu trên chính kỳ này.
     public BigDecimal electricityAmount() { return electricity.subtract(previousElectricity).multiply(electricityPrice); }
     public BigDecimal waterAmount() { return water.subtract(previousWater).multiply(waterPrice); }
     public String periodLabel() {

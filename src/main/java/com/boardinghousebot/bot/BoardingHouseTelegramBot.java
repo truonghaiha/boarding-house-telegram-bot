@@ -50,9 +50,11 @@ public class BoardingHouseTelegramBot implements LongPollingSingleThreadUpdateCo
     private final UserService userService;
     private final ConversationStateService stateService;
     private final RoomStayService roomStayService;
+    // Khóa là tên lệnh do từng CommandHandler khai báo; dùng chung cho lệnh gõ và callback.
     private final Map<String, CommandHandler> commandHandlerMap = new HashMap<>();
     private TelegramClient telegramClient;
     private TelegramBotsLongPollingApplication botsApplication;
+    // Giữ màn hình và lịch sử điều hướng theo phiên chat để xử lý Quay lại, phân trang và thông báo.
     private final BotUiSessionManager uiSessions = new BotUiSessionManager(() -> telegramClient);
 
     public BoardingHouseTelegramBot(TelegramConfig telegramConfig,
@@ -114,6 +116,7 @@ public class BoardingHouseTelegramBot implements LongPollingSingleThreadUpdateCo
     // Chọn handler theo lệnh hoặc bước nhập hiện tại; lỗi nghiệp vụ được phản hồi trong chat và callback được xác nhận ở cuối lượt.
     @Override
     public void consume(Update update) {
+        // Request chỉ tồn tại trong lượt xử lý này; close ở finally để xác nhận callback kể cả khi lỗi.
         BotUiSessionManager.Request ui = null;
         try {
             Long telegramId = extractTelegramId(update);
@@ -126,6 +129,7 @@ public class BoardingHouseTelegramBot implements LongPollingSingleThreadUpdateCo
 
             User user = userService.getOrCreateUser(telegramId, username, fullName);
             ui = uiSessions.open(update, user, this, stateService);
+            // Callback cũ hoặc không thuộc màn hình hiện tại phải dừng trước khi điều phối lệnh.
             if (!ui.acceptsCallback()) return;
 
             String commandText = extractText(update);
@@ -197,6 +201,7 @@ public class BoardingHouseTelegramBot implements LongPollingSingleThreadUpdateCo
             CommandHandler handler = findHandler(commandText, telegramId);
 
             if (handler != null) {
+                // Luồng nhập liệu vẫn đi qua kiểm tra quyền cư trú hiện tại trước khi gọi handler.
                 ui.returnMenu(handler.getCommand());
                 if (!roomStayService.allowsMemberAction(user, handler.getCommand(), commandText,
                         stateService.getState(telegramId).getStep())) {

@@ -101,10 +101,12 @@ public class InvoiceService {
                         room.getRoomNumber(), billingMonth, billingYear)));
 
         BigDecimal roomRent = contract.getMonthlyRent();
+        // Chỉ số tháng cũ đã mang tổng phí điện/nước, nên không tính lại theo bảng giá hiện tại.
         BigDecimal electricityAmount = electricity.getTotalCharge();
         BigDecimal waterAmount = water.getTotalCharge();
         BigDecimal total = roomRent.add(electricityAmount).add(waterAmount);
 
+        // Hạn thanh toán lấy theo ngày bắt đầu thuê và tháng hóa đơn.
         LocalDate dueDate = com.boardinghousebot.util.BillingDates.due(contract.getStartDate(),billingMonth,billingYear);
 
         Invoice invoice = new Invoice(room, contract.getMember(), contract, billingMonth, billingYear,
@@ -124,6 +126,7 @@ public class InvoiceService {
         return saved;
     }
 
+    // Tải đủ quan hệ và tính lại trạng thái quá hạn khi truy cập hóa đơn đơn lẻ.
     @Transactional
     public Invoice getInvoiceById(Long invoiceId) {
         Invoice invoice = invoiceRepository.findByIdWithDetails(invoiceId)
@@ -154,6 +157,7 @@ public class InvoiceService {
         return roomStayService.canReadInvoice(viewer, invoice);
     }
 
+    // Đồng bộ trạng thái từng hóa đơn trước khi trả danh sách cho màn hình quản lý.
     @Transactional
     public List<Invoice> getAllInvoices() {
         List<Invoice> invoices = invoiceRepository.findAllWithDetails();
@@ -187,6 +191,7 @@ public class InvoiceService {
         return candidates;
     }
 
+    // Trả [tháng, năm]; khi chưa có hóa đơn thì chọn tháng hiện tại cho bộ lọc mặc định.
     @Transactional(readOnly = true)
     public int[] getLatestBillingPeriod() {
         List<Object[]> periods = invoiceRepository.findDistinctBillingPeriods();
@@ -199,6 +204,7 @@ public class InvoiceService {
         return new int[]{month, year};
     }
 
+    // Repository trả [năm, tháng]; đổi sang [tháng, năm] để khớp định dạng của giao diện.
     @Transactional(readOnly = true)
     public List<int[]> getAvailableBillingPeriods() {
         List<Object[]> rows = invoiceRepository.findDistinctBillingPeriods();
